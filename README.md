@@ -1,0 +1,91 @@
+# FleetDesk: Car Rental Management
+
+A web app for running a small car rental business. It covers your fleet, rego and insurance renewals, running costs, bookings, customer receipts and income reports.
+
+![Dashboard](screenshots/dashboard.png)
+
+| Fleet (dark mode) | Income reports |
+|---|---|
+| ![Fleet](screenshots/fleet-dark.png) | ![Reports](screenshots/reports-dark.png) |
+| **Car detail** | **New booking** |
+| ![Car detail](screenshots/car-detail.png) | ![New booking](screenshots/new-booking.png) |
+
+**▶ Live demo: https://towhidkhan01.github.io/fleetdesk/demo/** runs entirely in the browser with sample data (no server needed). Switch between the owner and agent views, and try light and dark mode.
+
+**Tech:** Node.js 22+, Express, built-in SQLite (`node:sqlite`), Nodemailer, node-cron, vanilla JS front end with no build step.
+
+## What it does
+
+**Fleet & compliance**
+- Add, edit and delete cars, with a photo upload for each one.
+- For each car, record the rego and the state it's registered in. A **Check rego** button opens that state's free government rego check site (TAS, NSW, VIC, QLD, SA, WA, ACT, NT), and the plate number copies with one click.
+- Record the insurer, policy number, cover type, due date and premium.
+- **Email reminders**: a check runs every morning at 8am and emails you when a car's rego or insurance expires within 15 days (you can change the number of days in Settings). Each expiry triggers one email. Once you click **Record renewal**, the reminder resets for the new date.
+- **Cost to run each car**: services, repairs, tyres, rego fees, insurance and more. A renewal is also added to the car's costs automatically.
+
+**Rentals**
+- **Bookings can't overlap.** The server checks every booking against the car's existing bookings and rejects any that clash, even if two people book at the same moment. The booking form marks a busy car as unavailable and shows who has it booked.
+- Pick a customer from your list, or add a new one inside the booking form.
+- Each booking records who made it, with their name and role (**Owner** or **Agent**).
+- The customer gets a **booking confirmation email** showing your company name, logo, ABN, address, phone, email and website, plus the dates, price, the GST amount, what's been paid and the bond.
+- Each booking has a printable **receipt/tax invoice**. Use Print → Save as PDF to keep a copy.
+- The **Schedule** view shows every car across 3 weeks. Click an empty day to book that car.
+- Each car's history shows how many times it was booked, by how many different customers, its total income, running costs, net profit and repeat customers.
+
+**Reports**
+- Weekly or monthly income for every car together or for one car, compared with costs. Shows net profit and how much is still owing.
+- Quick filters for this week, this month, the last 12 months and this financial year (July–June). Reports export to CSV (opens in Excel) or print to PDF.
+
+**Users**
+- **Owners** can see and change everything.
+- **Agents** can make bookings and manage customers. They can't see income, costs or settings.
+
+---
+
+## Run it on your computer
+
+1. Install **Node.js 22 LTS or newer** from https://nodejs.org.
+2. Open a terminal in this folder and run:
+   ```
+   npm install
+   cp .env.example .env        (Windows: copy .env.example .env)
+   npm start
+   ```
+3. Open http://localhost:3000 and log in with `owner@fleetdesk.local` / `changeme123`.
+   **Change this password** in Settings → Users.
+
+To load sample data first, run `npm run demo` before `npm start`. This adds 6 cars, 8 customers, about 150 bookings and an agent login (`agent@fleetdesk.local` / `agent123`). It only works while the database has no cars. To start fresh again, delete the `data` folder.
+
+## Set up email
+
+Open `.env` and fill in the `SMTP_...` lines. For Gmail, turn on 2-Step Verification and create an **App password** to use as `SMTP_PASS`. Then restart with `npm start`.
+Until email is set up, every email is still saved under **Settings → Email log**, where you can preview it.
+
+Set your company details and logo in **Settings → Company & receipts**. They appear on every receipt and email.
+
+## Put it online
+
+The app is one Node.js process, and everything it saves goes into the `data/` folder (the database and uploaded photos). You can host it on any service that runs Node and keeps files on a **persistent disk**: Render, Railway, Fly.io, DigitalOcean, or a small VPS.
+- Start command: `npm start`
+- Keep `data/` on the persistent disk (or set `DATA_DIR` to the disk's path)
+- Set `SESSION_SECRET` and your SMTP values as environment variables
+- Use HTTPS (most hosts give you this automatically)
+
+**Backups**: copy the `data/` folder regularly. It holds everything.
+
+## About automatic rego lookups
+
+The state rego check sites are free for a person to use, but they don't offer a public API. That means the app can't fetch expiry dates by itself, so you enter each expiry date once and the app handles the reminders. If you later want fully automatic lookups, paid vehicle-data services (NEVDIS-based providers) offer APIs that could be connected.
+
+## Files
+
+```
+src/server.js     web server + all API routes
+src/db.js         database tables (SQLite, built into Node)
+src/mailer.js     emails + receipt layout
+src/reminders.js  daily rego/insurance expiry check
+src/seed-demo.js  optional sample data
+public/           the web interface (HTML/CSS/JS)
+demo/             browser-only demo (GitHub Pages) using a mock API
+data/             your database + uploaded photos (created on first run)
+```

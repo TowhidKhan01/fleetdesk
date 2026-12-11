@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FleetDesk — live demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="../public/styles.css">
+<style>
+.demo-pill{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;
+background:#15191e;color:#c4cad2;padding:7px 8px 7px 18px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.3);font-size:12.5px;max-width:calc(100vw - 24px);border:1px solid rgba(255,255,255,.08)}
+.demo-pill b{color:#fff}.demo-pill .seg{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1)}
+.demo-pill .seg button{color:#c4cad2;padding:5px 12px;font-size:12px}.demo-pill .seg button:hover{background:rgba(255,255,255,.06)}
+.demo-pill .seg button.on{background:#7fd1b5;color:#0e1114}
+@media(max-width:700px){.demo-pill span.t{display:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modal-root"></div>
+<div id="toasts"></div>
+<div class="demo-pill"><span class="t"><b>Live demo</b> · sample data · resets on reload · emails are simulated</span>
+ <div class="seg" id="as"><button data-r="owner" class="on">Owner view</button><button data-r="agent">Agent view</button></div></div>
+<!-- In-browser stand-in for the server, then the real app UI -->
+<script src="demo-api.js"></script>
+<script src="../public/app.js"></script>
+<script>
+document.querySelectorAll('#as button').forEach((b, _, all) => (b.onclick = () => {
+  window.__demoLogin(b.dataset.r);
+  all.forEach((x) => x.classList.toggle('on', x === b));
+  location.hash = '';
+  boot();
+}));
+</script>
+</body>
+</html>
