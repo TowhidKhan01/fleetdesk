@@ -25,10 +25,10 @@ tx(() => {
   fs.copyFileSync(path.join(__dirname, '..', 'assets', 'hobart-car-hire-logo.svg'), path.join(DATA_DIR, 'uploads', 'hobart-car-hire-logo.svg'));
   set.run('logo', '/uploads/hobart-car-hire-logo.svg');
   if (!db.prepare("SELECT 1 FROM users WHERE role='owner'").get())
-    db.prepare("INSERT INTO users(name,email,password_hash,role) VALUES ('Muradula Haque Raj',?,?,'owner')").run(process.env.ADMIN_EMAIL || 'owner@fleetdesk.local', bcrypt.hashSync(process.env.ADMIN_PASSWORD || 'changeme123', 10));
+    db.prepare("INSERT INTO users(name,email,password_hash,role) VALUES ('Muradul Haque Raj',?,?,'owner')").run(process.env.ADMIN_EMAIL || 'owner@fleetdesk.local', bcrypt.hashSync(process.env.ADMIN_PASSWORD || 'changeme123', 10));
   if (!db.prepare("SELECT 1 FROM users WHERE role='agent'").get())
     db.prepare("INSERT INTO users(name,email,password_hash,role) VALUES ('Sam Agent','agent@fleetdesk.local',?,'agent')").run(bcrypt.hashSync('agent123', 10));
-  db.prepare("UPDATE users SET name='Muradula Haque Raj' WHERE role='owner' AND name='Owner'").run();
+  db.prepare("UPDATE users SET name='Muradul Haque Raj' WHERE role='owner' AND name='Owner'").run();
   const owner = db.prepare("SELECT * FROM users WHERE role='owner' ORDER BY id LIMIT 1").get();
   const agent = db.prepare("SELECT * FROM users WHERE role='agent' ORDER BY id LIMIT 1").get();
 

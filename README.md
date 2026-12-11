@@ -6,7 +6,7 @@
 
 <p align="center">
   A full-stack web app for running a small car rental business: fleet, rego &amp; insurance reminders, running costs, bookings, receipts and income reports.<br>
-  Shown here set up for <b>Hobart Car Hire</b> (owner: Muradula Haque Raj).
+  Shown here set up for <b>Hobart Car Hire</b> (owner: Muradul Haque Raj).
 </p>
 
 <p align="center">

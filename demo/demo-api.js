@@ -59,7 +59,7 @@ function seed() {
   Object.assign(DB.settings, { company_name: 'Hobart Car Hire', abn: '51 824 753 556', phone: '03 6200 1234', email: 'bookings@hobartcarhire.com.au', website: 'hobartcarhire.com.au',
     address: '12 Macquarie St, Hobart TAS 7000', logo: LOGO, currency: 'AUD', gst_registered: '1', reminder_days: '15', reminder_email: '',
     booking_terms: 'Driver must hold a valid licence. Fuel to be returned at the same level. Bond refunded after inspection. Late returns charged at the daily rate.' });
-  DB.users.push({ id: nextId('users'), name: 'Muradula Haque Raj', email: 'owner@fleetdesk.local', pw: 'changeme123', role: 'owner', active: 1, created_at: utcStamp() });
+  DB.users.push({ id: nextId('users'), name: 'Muradul Haque Raj', email: 'owner@fleetdesk.local', pw: 'changeme123', role: 'owner', active: 1, created_at: utcStamp() });
   DB.users.push({ id: nextId('users'), name: 'Sam Agent', email: 'agent@fleetdesk.local', pw: 'agent123', role: 'agent', active: 1, created_at: utcStamp() });
   let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const skies = [['#efeee9', '#dedbd3'], ['#ecebe5', '#d9d5cb'], ['#eeede8', '#dcd9d1'], ['#edece6', '#dad7ce'], ['#efeee8', '#dddad2'], ['#ecebe6', '#d8d5cc']];
