@@ -1,16 +1,32 @@
-# FleetDesk: Car Rental Management
+<p align="center">
+  <img src="assets/hobart-car-hire-logo.svg" alt="Hobart Car Hire logo" width="140">
+</p>
 
-A web app for running a small car rental business. It covers your fleet, rego and insurance renewals, running costs, bookings, customer receipts and income reports.
+<h1 align="center">FleetDesk — Car Rental Management</h1>
+
+<p align="center">
+  A full-stack web app for running a small car rental business: fleet, rego &amp; insurance reminders, running costs, bookings, receipts and income reports.<br>
+  Shown here set up for <b>Hobart Car Hire</b> (owner: Muradula Haque Raj).
+</p>
+
+<p align="center">
+  <a href="https://towhidkhan01.github.io/fleetdesk/demo/"><b>▶ Try the live demo</b></a> ·
+  Created by <a href="https://github.com/TowhidKhan01"><b>Towhid Khan</b></a>
+</p>
 
 ![Dashboard](screenshots/dashboard.png)
 
-| Fleet (dark mode) | Income reports |
-|---|---|
-| ![Fleet](screenshots/fleet-dark.png) | ![Reports](screenshots/reports-dark.png) |
-| **Car detail** | **New booking** |
-| ![Car detail](screenshots/car-detail.png) | ![New booking](screenshots/new-booking.png) |
+## Screenshots
 
-**▶ Live demo: https://towhidkhan01.github.io/fleetdesk/demo/** runs entirely in the browser with sample data (no server needed). Switch between the owner and agent views, and try light and dark mode.
+| Fleet | Car detail — rego, insurance &amp; running costs |
+|---|---|
+| ![Fleet](screenshots/fleet.png) | ![Car detail](screenshots/car-detail.png) |
+| **New booking — clashing cars are blocked** | **Booking receipt / tax invoice** |
+| ![New booking](screenshots/new-booking.png) | ![Receipt](screenshots/receipt.png) |
+| **Schedule** | **Income reports (dark mode)** |
+| ![Schedule](screenshots/schedule.png) | ![Reports](screenshots/reports-dark.png) |
+
+The live demo runs entirely in the browser with sample data (no server needed). Switch between the owner and agent views, and try light and dark mode.
 
 **Tech:** Node.js 22+, Express, built-in SQLite (`node:sqlite`), Nodemailer, node-cron, vanilla JS front end with no build step.
 
@@ -87,5 +103,11 @@ src/reminders.js  daily rego/insurance expiry check
 src/seed-demo.js  optional sample data
 public/           the web interface (HTML/CSS/JS)
 demo/             browser-only demo (GitHub Pages) using a mock API
+assets/           Hobart Car Hire logo
+screenshots/      images used in this README
 data/             your database + uploaded photos (created on first run)
 ```
+
+---
+
+<p align="center">Created by <a href="https://github.com/TowhidKhan01">Towhid Khan</a></p>

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Hobart Car Hire">
+  <defs>
+    <path id="arcTop" d="M42 120 A78 78 0 0 1 198 120"/>
+    <path id="arcBottom" d="M34 120 A86 86 0 0 0 206 120"/>
+  </defs>
+  <!-- black badge with fine white rings -->
+  <circle cx="120" cy="120" r="118" fill="#0a0a0b"/>
+  <circle cx="120" cy="120" r="111" fill="none" stroke="#ffffff" stroke-width="2.5"/>
+  <circle cx="120" cy="120" r="104" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="1"/>
+  <!-- lettering -->
+  <text font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="21" letter-spacing="6" fill="#ffffff" text-anchor="middle">
+    <textPath href="#arcTop" startOffset="50%">HOBART</textPath>
+  </text>
+  <text font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="17" letter-spacing="5" fill="#ffffff" text-anchor="middle" dominant-baseline="hanging">
+    <textPath href="#arcBottom" startOffset="50%">CAR HIRE</textPath>
+  </text>
+  <circle cx="34" cy="122" r="3" fill="#ffffff"/>
+  <circle cx="206" cy="122" r="3" fill="#ffffff"/>
+  <!-- diamond -->
+  <path d="M120 58 L182 120 L120 182 L58 120 Z" fill="none" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M120 70 L170 120 L120 170 L70 120 Z" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="1.2" stroke-linejoin="round"/>
+  <!-- white car -->
+  <g transform="translate(120 123) scale(1.1)">
+    <path fill="#ffffff" d="M-46 8 C-46 1 -43 -3 -36 -5 L-24 -7 L-12 -17 C-9 -19.5 -6 -21 -1 -21 L14 -21 C19 -21 22 -19.5 25 -16.5 L33 -8 L40 -6.5 C45 -5.5 47 -2 47 3 L47 8 C47 10 45.5 11 43.5 11 L-43 11 C-45 11 -46 10 -46 8 Z"/>
+    <path fill="#0a0a0b" d="M-19 -8 L-9 -16.5 C-7.5 -17.6 -6 -18 -4 -18 L2 -18 L2 -8 Z M5 -18 L13 -18 C16.5 -18 18.5 -17 20.5 -15 L27 -8 L5 -8 Z"/>
+    <rect x="-29" y="-1" width="7" height="2" rx="1" fill="#0a0a0b"/>
+    <circle cx="-27" cy="11" r="9.5" fill="#0a0a0b"/>
+    <circle cx="-27" cy="11" r="6.5" fill="#ffffff"/>
+    <circle cx="-27" cy="11" r="2.4" fill="#0a0a0b"/>
+    <circle cx="29" cy="11" r="9.5" fill="#0a0a0b"/>
+    <circle cx="29" cy="11" r="6.5" fill="#ffffff"/>
+    <circle cx="29" cy="11" r="2.4" fill="#0a0a0b"/>
+  </g>
+</svg>

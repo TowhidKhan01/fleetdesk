@@ -1,8 +1,10 @@
 // Fills an EMPTY database with sample cars, customers, bookings and costs so you can try FleetDesk.
 // Run:  npm run demo      (does nothing if you already have cars)
 require('dotenv').config({ quiet: true });
+const fs = require('fs');
+const path = require('path');
 const bcrypt = require('bcryptjs');
-const { db, tx } = require('./db');
+const { db, tx, DATA_DIR } = require('./db');
 
 if (db.prepare('SELECT COUNT(*) n FROM cars').get().n) {
   console.log('Database already has cars — demo data not added.');
@@ -17,12 +19,16 @@ const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
 tx(() => {
   const set = db.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
-  for (const [k, v] of Object.entries({ company_name: 'Derwent Car Rentals', abn: '51 824 753 556', phone: '03 6200 1234', email: 'bookings@derwentcars.com.au', website: 'derwentcars.com.au', address: '12 Macquarie St, Hobart TAS 7000' })) set.run(k, v);
+  for (const [k, v] of Object.entries({ company_name: 'Hobart Car Hire', abn: '51 824 753 556', phone: '03 6200 1234', email: 'bookings@hobartcarhire.com.au', website: 'hobartcarhire.com.au', address: '12 Macquarie St, Hobart TAS 7000' })) set.run(k, v);
 
+  // sample logo
+  fs.copyFileSync(path.join(__dirname, '..', 'assets', 'hobart-car-hire-logo.svg'), path.join(DATA_DIR, 'uploads', 'hobart-car-hire-logo.svg'));
+  set.run('logo', '/uploads/hobart-car-hire-logo.svg');
   if (!db.prepare("SELECT 1 FROM users WHERE role='owner'").get())
-    db.prepare("INSERT INTO users(name,email,password_hash,role) VALUES ('Owner',?,?,'owner')").run(process.env.ADMIN_EMAIL || 'owner@fleetdesk.local', bcrypt.hashSync(process.env.ADMIN_PASSWORD || 'changeme123', 10));
+    db.prepare("INSERT INTO users(name,email,password_hash,role) VALUES ('Muradula Haque Raj',?,?,'owner')").run(process.env.ADMIN_EMAIL || 'owner@fleetdesk.local', bcrypt.hashSync(process.env.ADMIN_PASSWORD || 'changeme123', 10));
   if (!db.prepare("SELECT 1 FROM users WHERE role='agent'").get())
     db.prepare("INSERT INTO users(name,email,password_hash,role) VALUES ('Sam Agent','agent@fleetdesk.local',?,'agent')").run(bcrypt.hashSync('agent123', 10));
+  db.prepare("UPDATE users SET name='Muradula Haque Raj' WHERE role='owner' AND name='Owner'").run();
   const owner = db.prepare("SELECT * FROM users WHERE role='owner' ORDER BY id LIMIT 1").get();
   const agent = db.prepare("SELECT * FROM users WHERE role='agent' ORDER BY id LIMIT 1").get();
 
