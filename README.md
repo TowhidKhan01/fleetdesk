@@ -17,6 +17,12 @@
 
 ![Dashboard](screenshots/dashboard.png)
 
+## Video tutorial
+
+[![Watch the FleetDesk tutorial](video/tutorial-thumbnail.jpg)](video/FleetDesk-tutorial.mp4)
+
+**[▶ Watch the 4½-minute tutorial](video/FleetDesk-tutorial.mp4)**: signing in, creating staff profiles, Google sign-in and password reset, adding cars, rego renewals, bookings and receipts, tasks and income reports.
+
 ## Screenshots
 
 | Fleet | Car detail — rego, insurance &amp; running costs |
@@ -146,6 +152,7 @@ public/           the web interface (HTML/CSS/JS)
 demo/             browser-only demo (GitHub Pages) using a mock API
 assets/           Hobart Car Hire logo
 screenshots/      images used in this README
+video/            tutorial video
 data/             your database + uploaded photos (created on first run)
 ```
 
