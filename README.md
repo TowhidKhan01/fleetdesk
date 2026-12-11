@@ -11,7 +11,8 @@
 
 <p align="center">
   <a href="https://towhidkhan01.github.io/fleetdesk/demo/"><b>▶ Try the live demo</b></a> ·
-  Created by <a href="https://github.com/TowhidKhan01"><b>Towhid Khan</b></a>
+  Created by <a href="https://github.com/TowhidKhan01"><b>Towhid Khan</b></a> ·
+  Free and open source (<a href="LICENSE">MIT licence</a>)
 </p>
 
 ![Dashboard](screenshots/dashboard.png)
@@ -62,6 +63,26 @@ The live demo runs entirely in the browser with sample data (no server needed). 
 - Staff get an **email** when a task is assigned to them or when their access changes.
 
 ---
+
+## Use it for your own business
+
+FleetDesk is free for anyone to use, change and share under the [MIT licence](LICENSE). Keep the copyright notice and licence file when you share it.
+
+Each business runs **its own copy**, so its data is completely separate from everyone else's:
+
+1. **Get your own copy**: click **Fork** on GitHub (or download the ZIP).
+2. **Host it**: on your computer, a small server or a cloud host (see *Put it online*). Whoever runs the server controls the website, the database and the backups.
+3. **Create your admin login**: put your name, email and a password in `.env` (`ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`) before the first start. That first account is the business's admin.
+4. **Make it yours**: in **Settings**, set your company name, ABN, contact details, logo and receipt terms.
+5. **Add your team**: in **Team**, invite staff and tick what each person can do.
+
+### Who controls what
+
+| Who | What they control |
+|---|---|
+| **Whoever hosts it** (the business owner or their IT person) | The server, the `.env` file (email and Google settings), the database and backups |
+| **Admin** (in the app) | Everything in the app: cars, bookings, income, settings, and the team — inviting people, making someone an admin, removing access |
+| **Staff** (in the app) | Only what an admin ticks for them, e.g. bookings and customers. Everyone can see the fleet, schedule and their own tasks |
 
 ## Run it on your computer
 
@@ -127,6 +148,10 @@ assets/           Hobart Car Hire logo
 screenshots/      images used in this README
 data/             your database + uploaded photos (created on first run)
 ```
+
+## Licence
+
+[MIT](LICENSE) © 2026 Towhid Khan. Free to use, change and share, provided as-is without warranty.
 
 ---
 

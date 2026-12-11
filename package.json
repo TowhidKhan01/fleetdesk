@@ -8,7 +8,8 @@
     "demo": "node --no-warnings src/seed-demo.js",
     "dev": "node --no-warnings --watch src/server.js"
   },
-  "license": "ISC",
+  "license": "MIT",
+  "author": "Towhid Khan (https://github.com/TowhidKhan01)",
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "dotenv": "^18.0.10",
