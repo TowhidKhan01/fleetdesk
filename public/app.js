@@ -18,7 +18,9 @@ const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.get
 const addYears = (s, n) => { const d = new Date((s || today()) + 'T00:00:00'); d.setFullYear(d.getFullYear() + n); return ymd(d); };
 
 const S = { me: null, settings: {}, regoLinks: {} };
-const isOwner = () => S.me?.role === 'owner';
+const isAdmin = () => S.me?.role === 'owner';
+const can = (p) => isAdmin() || !!S.me?.permissions?.includes(p);
+const roleLabel = (r) => (r === 'owner' ? 'Admin' : r === 'agent' ? 'Staff' : r || '');
 // ---- light / dark theme (remembered on this device) ----
 const SUN = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
 const MOON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>';
@@ -104,6 +106,8 @@ const ICONS = {
   sched: '<path d="M3 6h18M3 12h18M3 18h18"/><rect x="6" y="4" width="7" height="4" rx="1"/><rect x="10" y="10" width="9" height="4" rx="1"/>',
   cust: '<circle cx="9" cy="8" r="4"/><path d="M1 21a8 8 0 0 1 16 0M17 4a4 4 0 0 1 0 8M23 21a8 8 0 0 0-5-7.4"/>',
   rep: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  task: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>',
+  team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.3a3.5 3.5 0 0 1 0 7.4M21.5 20a6.5 6.5 0 0 0-4-6"/>',
   set: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
 };
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
@@ -111,14 +115,16 @@ const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 function renderShell() {
   const s = S.settings;
   const links = [['', 'dash', 'Dashboard'], ['cars', 'cars', 'Fleet'], ['bookings', 'book', 'Bookings'], ['schedule', 'sched', 'Schedule'], ['customers', 'cust', 'Customers'],
-    ...(isOwner() ? [['reports', 'rep', 'Income reports'], ['settings', 'set', 'Settings']] : [])];
+    ['tasks', 'task', 'Tasks'],
+    ...(can('reports') ? [['reports', 'rep', 'Income reports']] : []),
+    ...(isAdmin() ? [['team', 'team', 'Team'], ['settings', 'set', 'Settings']] : [])];
   $('#app').innerHTML = `
   <div class="mobile-top"><button id="menu">☰</button><b>${esc(s.company_name)}</b><span class="spacer"></span><button class="theme-btn" id="theme-m" title="Switch light / dark mode"></button></div>
   <div class="shell">
     <aside class="side" id="side">
       <div class="brand">${s.logo ? `<img src="${esc(s.logo)}" alt="">` : `<div class="mark">${esc((s.company_name || 'F')[0])}</div>`}<div><b>${esc(s.company_name)}</b><span>FleetDesk</span></div></div>
-      <nav class="nav">${links.map(([h, i, l]) => `<a href="#/${h}" data-h="${h}">${icon(i)}${l}</a>`).join('')}</nav>
-      <div class="me"><b>${esc(S.me.name)}</b><span class="role">${S.me.role === 'owner' ? 'Owner' : 'Booking agent'}</span><br><div class="me-actions"><button class="sm" id="logout">Log out</button><button class="sm theme-btn" id="theme" title="Switch light / dark mode"></button></div></div>
+      <nav class="nav">${links.map(([h, i, l]) => `<a href="#/${h}" data-h="${h}">${icon(i)}${l}${h === 'tasks' ? '<span class="nav-badge" id="taskbadge"></span>' : ''}</a>`).join('')}</nav>
+      <div class="me"><b>${esc(S.me.name)}</b><span class="role">${roleLabel(S.me.role)}</span><br><div class="me-actions"><button class="sm" id="logout">Log out</button><button class="sm theme-btn" id="theme" title="Switch light / dark mode"></button></div></div>
     </aside>
     <main class="main"><div id="view"></div><footer class="credit">Created by <a href="https://github.com/TowhidKhan01" target="_blank" rel="noopener">Towhid Khan</a></footer></main>
   </div>`;
@@ -127,32 +133,120 @@ function renderShell() {
   $$('.theme-btn').forEach((b) => (b.onclick = () => setTheme(curTheme() === 'dark' ? 'light' : 'dark')));
   setTheme(curTheme());
 }
+// ---------------- sign in: password, Google, forgot password ----------------
+const CREDIT = '<footer class="credit on-dark">Created by <a href="https://github.com/TowhidKhan01" target="_blank" rel="noopener">Towhid Khan</a></footer>';
+let PUB = {};
+async function loadPublic() {
+  try { PUB = await (await fetch('/api/public-settings')).json(); } catch { PUB = {}; }
+  return PUB;
+}
+function authCard(inner) {
+  $$('.modal-bg').forEach((m) => m.remove());
+  $('#app').innerHTML = `<div class="login"><div class="card" id="authcard">
+    <div class="logo">${PUB.logo ? `<img src="${esc(PUB.logo)}" alt="">` : esc((PUB.company_name || 'F')[0])}</div>
+    ${inner}</div>${CREDIT}</div>`;
+}
+const GOOGLE_G = '<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+async function googleSignedIn(credential, errBox) {
+  try { await api('/api/auth/google', { method: 'POST', body: { credential } }); location.hash = ''; boot(); }
+  catch (err) { $(errBox).innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
+}
+// Shows Google's own button when GOOGLE_CLIENT_ID is set (the demo shows a stand-in).
+function mountGoogle(el, errBox) {
+  const id = PUB.google_client_id;
+  if (!id) return;
+  el.innerHTML = `<div class="or"><span>or</span></div><div class="gbtn-wrap"></div>`;
+  const wrap = $('.gbtn-wrap', el);
+  if (id === 'demo') {
+    wrap.innerHTML = `<button type="button" class="gbtn">${GOOGLE_G}<span>Sign in with Google</span></button>`;
+    $('.gbtn', wrap).onclick = () => googleSignedIn('demo', errBox);
+    return;
+  }
+  const start = () => {
+    google.accounts.id.initialize({ client_id: id, callback: (r) => googleSignedIn(r.credential, errBox) });
+    google.accounts.id.renderButton(wrap, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', width: Math.min(326, el.clientWidth || 326) });
+  };
+  if (window.google?.accounts?.id) return start();
+  const sc = document.createElement('script');
+  sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = start;
+  sc.onerror = () => (wrap.innerHTML = '<p class="small muted">Google sign-in could not load.</p>');
+  document.head.append(sc);
+}
 async function renderLogin() {
-  let pub = {};
-  try { pub = await (await fetch('/api/public-settings')).json(); } catch {}
-  $('#modal-root').innerHTML = '';
-  $('#app').innerHTML = `<div class="login"><form class="card" id="lf">
-    <div class="logo">${pub.logo ? `<img src="${esc(pub.logo)}">` : esc((pub.company_name || 'F')[0])}</div>
-    <h1>${esc(pub.company_name || 'FleetDesk')}</h1><p class="muted" style="margin:4px 0 20px">Sign in to manage your fleet and bookings</p>
+  await loadPublic();
+  authCard(`<h1>${esc(PUB.company_name || 'FleetDesk')}</h1><p class="muted" style="margin:4px 0 20px">Sign in to manage your fleet and bookings</p>
     <div id="lerr"></div>
-    <div class="field"><label>Email</label><input name="email" type="email" required autocomplete="username"></div>
-    <div class="field"><label>Password</label><input name="password" type="password" required autocomplete="current-password"></div>
-    <button class="primary" style="width:100%;justify-content:center;padding:10px">Sign in</button></form><footer class="credit on-dark">Created by <a href="https://github.com/TowhidKhan01" target="_blank" rel="noopener">Towhid Khan</a></footer></div>`;
+    <form id="lf">
+      <div class="field"><label>Email</label><input name="email" type="email" required autocomplete="username"></div>
+      <div class="field"><div class="row" style="justify-content:space-between"><label>Password</label><a href="#/forgot" class="small" id="fg">Forgot password?</a></div>
+        <input name="password" type="password" required autocomplete="current-password"></div>
+      <button class="primary" style="width:100%;justify-content:center;padding:10px">Sign in</button>
+    </form>
+    <div id="gbox"></div>
+    <p class="small muted" style="margin:18px 0 0;text-align:center">New staff? Use the invitation link from your email.</p>`);
   $('#lf').onsubmit = async (e) => {
     e.preventDefault();
-    try { await api('/api/login', { method: 'POST', body: formObj(e.target) }); boot(); }
+    try { await api('/api/login', { method: 'POST', body: formObj(e.target) }); location.hash = ''; boot(); }
     catch (err) { $('#lerr').innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
   };
+  mountGoogle($('#gbox'), '#lerr');
+}
+async function renderForgot() {
+  await loadPublic();
+  authCard(`<h1>Reset your password</h1><p class="muted" style="margin:4px 0 20px">Enter your email and we'll send you a link to choose a new password.</p>
+    <div id="ferr"></div>
+    <form id="ff"><div class="field"><label>Email</label><input name="email" type="email" required autocomplete="username"></div>
+      <button class="primary" style="width:100%;justify-content:center;padding:10px">Email me a reset link</button></form>
+    <p style="margin:16px 0 0;text-align:center"><a href="#/" class="small">← Back to sign in</a></p>`);
+  $('#ff').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('button', e.target); btn.disabled = true;
+    try {
+      const r = await api('/api/auth/forgot', { method: 'POST', body: formObj(e.target) });
+      $('#ff').outerHTML = `<div class="alert info">${esc(r.message)}</div>${r.demo_link ? `<a class="btn primary" style="width:100%;justify-content:center" href="${esc(r.demo_link)}">Demo: open the link from the email</a>` : ''}`;
+    } catch (err) { btn.disabled = false; $('#ferr').innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
+  };
+}
+// The link in invitation and reset emails lands here: #/invite/TOKEN or #/reset/TOKEN
+async function renderSetPassword(token) {
+  await loadPublic();
+  let t;
+  try { t = await api('/api/auth/token/' + encodeURIComponent(token)); }
+  catch (err) {
+    return authCard(`<h1>Link not valid</h1><div class="alert bad" style="margin-top:14px">${esc(err.message)}</div>
+      <p style="text-align:center;margin:14px 0 0"><a href="#/forgot">Send a new reset link</a> · <a href="#/">Sign in</a></p>`);
+  }
+  const invite = t.kind === 'invite';
+  authCard(`<h1>${invite ? `Welcome, ${esc(t.name.split(' ')[0])}` : 'Choose a new password'}</h1>
+    <p class="muted" style="margin:4px 0 20px">${invite ? `Set a password for <b>${esc(t.email)}</b>${t.google ? ', or sign in with Google using that address' : ''}.` : `For <b>${esc(t.email)}</b>`}</p>
+    <div id="serr"></div>
+    <form id="sf">
+      <div class="field"><label>New password</label><input name="password" type="password" minlength="8" required autocomplete="new-password" placeholder="At least 8 characters"></div>
+      <div class="field"><label>Repeat password</label><input name="again" type="password" minlength="8" required autocomplete="new-password"></div>
+      <button class="primary" style="width:100%;justify-content:center;padding:10px">${invite ? 'Set password and sign in' : 'Save new password'}</button>
+    </form><div id="gbox2"></div>`);
+  $('#sf').onsubmit = async (e) => {
+    e.preventDefault();
+    const o = formObj(e.target);
+    if (o.password !== o.again) return ($('#serr').innerHTML = '<div class="alert bad">The two passwords don\'t match.</div>');
+    try { await api('/api/auth/set-password', { method: 'POST', body: { token, password: o.password } }); location.hash = ''; toast(invite ? 'Welcome aboard!' : 'Password updated', 'ok'); boot(); }
+    catch (err) { $('#serr').innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
+  };
+  if (invite) mountGoogle($('#gbox2'), '#serr');
 }
 
 // ---------------- router ----------------
 const routes = {
   '': viewDashboard, cars: viewCars, car: viewCar, bookings: viewBookings, schedule: viewSchedule,
   customers: viewCustomers, customer: viewCustomer, reports: viewReports, settings: viewSettings,
+  tasks: viewTasks, team: viewTeam,
 };
 async function route() {
-  if (!S.me) return;
   const [name = '', id] = location.hash.replace(/^#\/?/, '').split('/');
+  if (name === 'reset' || name === 'invite') return renderSetPassword(id || '');
+  if (name === 'forgot') return S.me ? (location.hash = '') : renderForgot();
+  if (!S.me) return renderLogin();
+  if (!$('#view')) renderShell();
   $$('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.h === name || (name === 'car' && a.dataset.h === 'cars') || (name === 'customer' && a.dataset.h === 'customers')));
   $('#side')?.classList.remove('open');
   const v = $('#view');
@@ -160,27 +254,205 @@ async function route() {
   try { await (routes[name] || viewDashboard)(v, id); }
   catch (e) { if (e.message !== 'Please log in') v.innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
   window.scrollTo(0, 0);
+  updateTaskBadge();
 }
 const refresh = () => route();
 window.addEventListener('hashchange', () => { $$('.modal-bg').forEach((m) => m.remove()); route(); });
 
 async function boot() {
+  const name = location.hash.replace(/^#\/?/, '').split('/')[0];
+  if (['reset', 'invite', 'forgot'].includes(name)) { S.me = await api('/api/me').catch(() => null); return route(); }
   S.me = await api('/api/me').catch(() => null);
   if (!S.me) return renderLogin();
   [S.settings, S.regoLinks] = await Promise.all([api('/api/settings'), api('/api/rego-links')]);
   renderShell();
   route();
 }
+async function updateTaskBadge() {
+  const b = $('#taskbadge'); if (!b || !S.me) return;
+  try { const n = (await api('/api/tasks?mine=1&status=open')).length; b.textContent = n || ''; b.style.display = n ? '' : 'none'; } catch {}
+}
+
+// ---------------- tasks ----------------
+const PRIORITY = { high: 'bad', normal: 'grey', low: 'info' };
+function dueBadge(t) {
+  if (t.status === 'done') return `<span class="pill ok">Done${t.completed_at ? ' ' + fmtD(t.completed_at.slice(0, 10)) : ''}</span>`;
+  if (!t.due_date) return '';
+  const d = daysUntil(t.due_date);
+  return `<span class="pill ${d < 0 ? 'bad' : d === 0 ? 'warn' : d <= 2 ? 'info' : 'grey'}">${d < 0 ? `Overdue ${-d}d` : d === 0 ? 'Due today' : d === 1 ? 'Due tomorrow' : 'Due ' + fmtD(t.due_date)}</span>`;
+}
+const initials = (n) => (n || '?').split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
+function taskRow(t, { manage, showWho = true } = {}) {
+  const mine = t.assigned_to === S.me.id;
+  const tick = manage || mine;
+  return `<div class="task ${t.status === 'done' ? 'done' : ''}" data-task="${t.id}">
+    <button class="tick" ${tick ? '' : 'disabled'} data-tick="${t.id}" title="${t.status === 'done' ? 'Mark as not done' : 'Mark as done'}" aria-label="Toggle done">${t.status === 'done' ? '✓' : ''}</button>
+    <div class="tbody"><div class="ttitle">${esc(t.title)}</div>
+      ${t.details ? `<div class="small muted tdet">${esc(t.details)}</div>` : ''}
+      <div class="tmeta">${dueBadge(t)}${t.priority !== 'normal' ? `<span class="pill ${PRIORITY[t.priority]}">${t.priority} priority</span>` : ''}
+        ${t.car_id ? `<a href="#/car/${t.car_id}" class="small">${esc(t.car_make)} ${esc(t.car_model)} · ${esc(t.car_rego)}</a>` : ''}
+        ${t.created_name ? `<span class="small muted">from ${esc(t.created_name)}</span>` : ''}</div></div>
+    ${showWho ? `<div class="who" title="${esc(t.assigned_name || 'Unassigned')}"><span class="av">${t.assigned_name ? esc(initials(t.assigned_name)) : '—'}</span><span class="small">${esc(t.assigned_name || 'Unassigned')}</span></div>` : ''}
+  </div>`;
+}
+function bindTaskRows(root, list, after) {
+  $$('[data-tick]', root).forEach((b) => (b.onclick = async (e) => {
+    e.stopPropagation();
+    const t = list.find((x) => x.id == b.dataset.tick);
+    try { await api('/api/tasks/' + t.id, { method: 'PUT', body: { status: t.status === 'done' ? 'open' : 'done' } }); toast(t.status === 'done' ? 'Task reopened' : 'Nice — task done', 'ok'); after(); }
+    catch (err) { toast(err.message, 'bad'); }
+  }));
+  $$('[data-task]', root).forEach((r) => (r.onclick = (e) => {
+    if (e.target.closest('a,button')) return;
+    const t = list.find((x) => x.id == r.dataset.task);
+    if (can('tasks')) openTaskForm({ task: t, after });
+  }));
+}
+async function openTaskForm({ task = null, car_id = null, after = refresh } = {}) {
+  const [team, cars] = await Promise.all([api('/api/users'), api('/api/cars')]);
+  const t = task || { priority: 'normal', car_id };
+  const m = modal({ title: task ? 'Edit task' : 'New task', body: `<form id="tf"><div id="terr"></div>
+    <div class="field"><label>What needs doing? *</label><input name="title" required maxlength="140" value="${esc(t.title || '')}" placeholder="e.g. Clean and refuel the HiAce"></div>
+    <div class="field"><label>Details</label><textarea name="details" placeholder="Anything they need to know">${esc(t.details || '')}</textarea></div>
+    <div class="form-grid">
+      <div class="field"><label>Assign to</label><select name="assigned_to"><option value="">— Unassigned —</option>
+        ${team.filter((u) => u.active).map((u) => `<option value="${u.id}" ${t.assigned_to == u.id ? 'selected' : ''}>${esc(u.name)}${u.id === S.me.id ? ' (me)' : ''} · ${roleLabel(u.role)}</option>`).join('')}</select></div>
+      <div class="field"><label>Due date</label><input type="date" name="due_date" value="${esc(t.due_date || '')}"></div>
+      <div class="field"><label>Priority</label><select name="priority">${['low', 'normal', 'high'].map((p) => `<option value="${p}" ${t.priority === p ? 'selected' : ''}>${p[0].toUpperCase() + p.slice(1)}</option>`).join('')}</select></div>
+      <div class="field"><label>Car (optional)</label><select name="car_id"><option value="">—</option>${cars.filter((c) => c.status !== 'retired').map((c) => `<option value="${c.id}" ${t.car_id == c.id ? 'selected' : ''}>${esc(c.make)} ${esc(c.model)} · ${esc(c.rego)}</option>`).join('')}</select></div>
+    </div>
+    <label class="check"><input type="checkbox" name="notify" checked> Email the person when it's assigned or changed</label>
+    ${task ? `<p class="small muted" style="margin:12px 0 0">Created by ${esc(task.created_name || '—')} · ${fmtDT(task.created_at.replace(' ', 'T') + 'Z')}</p>` : ''}</form>`,
+    foot: `${task ? '<button class="danger ghost" id="del" style="margin-right:auto">Delete</button>' : ''}<button data-close>Cancel</button><button class="primary" id="ok">${task ? 'Save' : 'Create task'}</button>` });
+  $('#ok', m.el).onclick = async () => {
+    const f = $('#tf', m.el); if (!f.reportValidity()) return;
+    const o = formObj(f);
+    try {
+      const r = await api(task ? '/api/tasks/' + task.id : '/api/tasks', { method: task ? 'PUT' : 'POST', body: o });
+      m.close();
+      const who = team.find((u) => u.id == o.assigned_to);
+      toast((task ? 'Task saved' : 'Task created') + (r.email?.status === 'sent' ? ` · emailed ${who?.name}` : r.email?.status && !['not needed', 'not requested'].includes(r.email.status) ? ` · email ${r.email.status}` : ''), 'ok');
+      after();
+    } catch (err) { $('#terr', m.el).innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
+  };
+  $('#del', m.el)?.addEventListener('click', async () => {
+    if (!(await confirmBox(`Delete the task “${esc(task.title)}”?`, 'Delete'))) return;
+    await api('/api/tasks/' + task.id, { method: 'DELETE' }); m.close(); toast('Task deleted'); after();
+  });
+}
+let TF = { status: 'open', who: '' };
+async function viewTasks(v) {
+  const manage = can('tasks');
+  const team = manage ? await api('/api/users') : [];
+  if (!manage) TF.who = 'me';
+  v.innerHTML = `<div class="page-head"><div><h1>${manage ? 'Tasks' : 'My tasks'}</h1><div class="sub">${manage ? 'Assign jobs to the team and see what\'s still to do' : 'Jobs assigned to you — tick them off when they\'re done'}</div></div>
+    <span class="spacer"></span>${manage ? '<button class="primary" id="nt">+ New task</button>' : ''}</div>
+    <div class="row" style="margin-bottom:14px"><div class="seg" id="tst">${[['open', 'To do'], ['done', 'Done'], ['', 'All']].map(([k, l]) => `<button data-s="${k}" class="${TF.status === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      ${manage ? `<select id="twho" style="width:auto"><option value="">Everyone</option><option value="me" ${TF.who === 'me' ? 'selected' : ''}>Assigned to me</option>
+        ${team.filter((u) => u.id !== S.me.id).map((u) => `<option value="${u.id}" ${TF.who == u.id ? 'selected' : ''}>${esc(u.name)}${u.open_tasks ? ` (${u.open_tasks})` : ''}</option>`).join('')}</select>` : ''}</div>
+    <div class="card" id="tlist"></div>`;
+  const load = async () => {
+    const q = new URLSearchParams();
+    if (TF.status) q.set('status', TF.status);
+    if (TF.who === 'me') q.set('mine', '1'); else if (TF.who) q.set('user', TF.who);
+    const list = await api('/api/tasks?' + q);
+    $('#tlist').innerHTML = list.length ? list.map((t) => taskRow(t, { manage, showWho: manage })).join('')
+      : `<div class="empty">${TF.status === 'open' ? 'Nothing to do — all caught up. ✓' : 'No tasks here.'}</div>`;
+    bindTaskRows($('#tlist'), list, () => { load(); updateTaskBadge(); });
+  };
+  $$('#tst button').forEach((b) => (b.onclick = () => { TF.status = b.dataset.s; $$('#tst button').forEach((x) => x.classList.toggle('on', x === b)); load(); }));
+  $('#twho')?.addEventListener('change', (e) => { TF.who = e.target.value; load(); });
+  $('#nt')?.addEventListener('click', () => openTaskForm({ after: () => { load(); updateTaskBadge(); } }));
+  load();
+}
+async function dashboardTasks(el) {
+  const manage = can('tasks');
+  const [mine, all] = await Promise.all([api('/api/tasks?mine=1&status=open'), manage ? api('/api/tasks?status=open') : Promise.resolve([])]);
+  const overdue = all.filter((t) => t.due_date && daysUntil(t.due_date) < 0).length;
+  if (!mine.length && !manage) { el.remove(); return; }
+  el.innerHTML = `<div class="card-head"><h2>My tasks</h2><span class="muted small">${mine.length} to do</span><span class="spacer"></span>
+      ${manage ? `<span class="small muted">Team: ${all.length} open${overdue ? ` · <b style="color:var(--bad)">${overdue} overdue</b>` : ''}</span><button class="sm" id="dnt">+ Task</button>` : ''}<a class="btn sm" href="#/tasks">All tasks</a></div>
+    ${mine.length ? mine.slice(0, 5).map((t) => taskRow(t, { manage, showWho: false })).join('') : '<div class="empty">Nothing assigned to you. ✓</div>'}`;
+  bindTaskRows(el, mine, () => { refresh(); });
+  $('#dnt', el)?.addEventListener('click', () => openTaskForm({}));
+}
+
+// ---------------- team (admin) ----------------
+async function viewTeam(v) {
+  if (!isAdmin()) { v.innerHTML = '<div class="alert bad">Only admins can manage the team.</div>'; return; }
+  const [users, P] = await Promise.all([api('/api/users'), api('/api/permissions')]);
+  const status = (u) => (!u.active ? '<span class="pill grey">Disabled</span>' : u.pending ? '<span class="pill warn">Invite sent</span>' : '<span class="pill ok">Active</span>');
+  v.innerHTML = `<div class="page-head"><div><h1>Team</h1><div class="sub">Invite staff, choose what each person can do, and see their tasks</div></div><span class="spacer"></span><button class="primary" id="inv">+ Invite staff</button></div>
+    <div class="team">${users.map((u) => `<div class="card member ${u.active ? '' : 'off'}">
+      <div class="row" style="flex-wrap:nowrap;align-items:flex-start"><span class="av lg">${esc(initials(u.name))}</span>
+        <div style="flex:1;min-width:0"><div class="mname">${esc(u.name)}${u.id === S.me.id ? ' <span class="muted small">(you)</span>' : ''}</div>
+          <div class="small muted" style="overflow:hidden;text-overflow:ellipsis">${esc(u.email)}</div>
+          <div class="row" style="gap:6px;margin-top:8px"><span class="pill ${u.role === 'owner' ? 'info' : 'grey'}">${roleLabel(u.role)}</span>${status(u)}${u.google ? '<span class="pill grey">Google</span>' : ''}</div></div>
+        <button class="sm" data-edit="${u.id}">Edit</button></div>
+      <div class="perms">${u.role === 'owner' ? '<span class="perm on">Full access — everything, including team &amp; settings</span>'
+        : Object.entries(P.list).map(([k, l]) => `<span class="perm ${u.permissions.includes(k) ? 'on' : ''}">${u.permissions.includes(k) ? '✓' : '–'} ${esc(l)}</span>`).join('')}</div>
+      <div class="row small muted" style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">
+        <span>${u.open_tasks ? `<a href="#/tasks" data-who="${u.id}">${u.open_tasks} open task${u.open_tasks > 1 ? 's' : ''}</a>` : 'No open tasks'}</span><span class="spacer"></span>
+        <span>${u.last_login ? 'Last signed in ' + fmtD(u.last_login.slice(0, 10)) : 'Never signed in'}</span></div>
+      ${u.active && u.id !== S.me.id ? `<div class="row" style="margin-top:10px;gap:6px">${u.pending ? `<button class="sm" data-invite="${u.id}">Resend invite</button>` : ''}<button class="sm ghost" data-reset="${u.id}">Send password reset</button><button class="sm ghost" data-task-for="${u.id}">+ Assign task</button></div>` : ''}
+    </div>`).join('')}</div>`;
+  $('#inv').onclick = () => openMemberForm(null, P);
+  $$('[data-edit]', v).forEach((b) => (b.onclick = () => openMemberForm(users.find((u) => u.id == b.dataset.edit), P)));
+  $$('[data-who]', v).forEach((a) => (a.onclick = () => { TF = { status: 'open', who: a.dataset.who }; }));
+  $$('[data-invite]', v).forEach((b) => (b.onclick = async () => { const r = await api(`/api/users/${b.dataset.invite}/invite`, { method: 'POST' }); toast(r.status === 'sent' ? 'Invitation emailed' : `Invite not sent: ${r.error}`, r.status === 'sent' ? 'ok' : 'bad'); }));
+  $$('[data-reset]', v).forEach((b) => (b.onclick = async () => { const r = await api(`/api/users/${b.dataset.reset}/reset`, { method: 'POST' }); toast(r.status === 'sent' ? 'Reset link emailed' : `Not sent: ${r.error}`, r.status === 'sent' ? 'ok' : 'bad'); }));
+  $$('[data-task-for]', v).forEach((b) => (b.onclick = () => openTaskForm({ task: null, after: refresh }).then(() => { const s = $('select[name=assigned_to]'); if (s) s.value = b.dataset.taskFor; })));
+}
+function openMemberForm(u, P) {
+  const isNew = !u;
+  const perms = u ? u.permissions : P.default_staff;
+  const m = modal({ title: isNew ? 'Invite a staff member' : `Edit ${esc(u.name)}`, body: `<form id="mf"><div id="merr"></div>
+    <div class="form-grid"><div class="field"><label>Full name *</label><input name="name" required value="${esc(u?.name || '')}"></div>
+      <div class="field"><label>Email *</label><input name="email" type="email" required value="${esc(u?.email || '')}" placeholder="their Gmail or work email"></div></div>
+    <div class="field"><label>Role</label><div class="seg" id="role">
+      <button type="button" data-r="agent" class="${u?.role !== 'owner' ? 'on' : ''}">Staff</button><button type="button" data-r="owner" class="${u?.role === 'owner' ? 'on' : ''}">Admin</button></div>
+      <div class="small muted" style="margin-top:6px" id="rolehelp"></div></div>
+    <fieldset id="pbox"><legend>What can they do?</legend>
+      <p class="small muted" style="margin:0 0 10px">Everyone can view the fleet, bookings, schedule and their own tasks.</p>
+      ${Object.entries(P.list).map(([k, l]) => `<label class="check" style="margin-bottom:10px"><input type="checkbox" name="perm_${k}" ${perms.includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}
+    </fieldset>
+    ${isNew ? `<label class="check"><input type="checkbox" name="invite" checked> Email them an invitation to set a password${PUB.google_client_id ? ' or sign in with Google' : ''}</label>`
+      : `<label class="check"><input type="checkbox" name="active" ${u.active ? 'checked' : ''} ${u.id === S.me.id ? 'disabled' : ''}> Active — can sign in</label>
+         <p class="small muted" style="margin:10px 0 0">If you change their role or access, they'll get an email listing what they can now do.</p>`}
+  </form>`, foot: `<button data-close>Cancel</button><button class="primary" id="ok">${isNew ? 'Send invitation' : 'Save'}</button>` });
+  let role = u?.role || 'agent';
+  const sync = () => {
+    $('#pbox', m.el).style.display = role === 'owner' ? 'none' : '';
+    $('#rolehelp', m.el).textContent = role === 'owner' ? 'Admins can do everything, including managing the team and settings.' : 'Staff can only do what you tick below.';
+    $$('#role button', m.el).forEach((b) => b.classList.toggle('on', b.dataset.r === role));
+  };
+  $$('#role button', m.el).forEach((b) => (b.onclick = () => { if (u?.id === S.me.id) return toast("You can't change your own role", 'bad'); role = b.dataset.r; sync(); }));
+  sync();
+  $('#ok', m.el).onclick = async () => {
+    const f = $('#mf', m.el); if (!f.reportValidity()) return;
+    const o = formObj(f);
+    const body = { name: o.name, email: o.email, role, permissions: Object.keys(P.list).filter((k) => o['perm_' + k]) };
+    if (isNew) body.invite = o.invite; else if (u.id !== S.me.id) body.active = o.active;
+    try {
+      const r = await api(isNew ? '/api/users' : '/api/users/' + u.id, { method: isNew ? 'POST' : 'PUT', body });
+      m.close();
+      const st = r.email?.status;
+      toast(isNew ? (st === 'sent' ? `Invitation emailed to ${o.email}` : st === 'not requested' ? 'Staff member added' : `Added — invite email ${st}: ${r.email.error || ''}`)
+        : st === 'sent' ? `Saved · ${o.name} was emailed about the change` : 'Saved', st && !['sent', 'not requested', 'not needed'].includes(st) ? '' : 'ok');
+      refresh();
+    } catch (err) { $('#merr', m.el).innerHTML = `<div class="alert bad">${esc(err.message)}</div>`; }
+  };
+}
 
 // ---------------- dashboard ----------------
 async function viewDashboard(v) {
   const d = await api('/api/dashboard');
-  const own = isOwner();
+  const own = can('reports');
   const bkRow = (b, when) => `<tr class="click" data-bk="${b.id}"><td><b>${fmtDT(b[when])}</b></td><td>${esc(b.customer_name)}<div class="small muted">${esc(b.customer_phone || '')}</div></td><td>${esc(b.make)} ${esc(b.model)} ${plate(b)}</td></tr>`;
   v.innerHTML = `
   <div class="page-head"><div><h1>Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, ${esc(S.me.name.split(' ')[0])}</h1>
     <div class="sub">${new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div></div>
-    <span class="spacer"></span>${own ? `<button id="addcar">+ Add car</button>` : ''}<button class="primary" id="newbk">+ New booking</button></div>
+    <span class="spacer"></span>${can('fleet') ? `<button id="addcar">+ Add car</button>` : ''}${can('bookings') ? `<button class="primary" id="newbk">+ New booking</button>` : ''}</div>
   <div class="grid g4" style="margin-bottom:16px">
     <div class="card kpi"><div class="l">Fleet</div><div class="v">${d.cars_total}</div><div class="s">${d.on_hire} on hire now · ${d.cars_maintenance} in maintenance</div></div>
     <div class="card kpi"><div class="l">Bookings this month</div><div class="v">${d.month_bookings}</div><div class="s">${d.customers} customers on file</div></div>
@@ -190,18 +462,20 @@ async function viewDashboard(v) {
   </div>
   <div class="card" style="margin-bottom:16px">
     <div class="card-head"><h2>Rego &amp; insurance due (next ${esc(S.settings.reminder_days)} days)</h2><span class="spacer"></span>
-      ${own ? `<button class="sm" id="runrem">Send reminder email now</button>` : ''}</div>
+      ${isAdmin() ? `<button class="sm" id="runrem">Send reminder email now</button>` : ''}</div>
     ${d.due.length ? `<table class="t"><tr><th>Vehicle</th><th>What</th><th>Expiry</th><th>Status</th><th></th></tr>
       ${d.due.map((i) => `<tr><td><a href="#/car/${i.car_id}">${esc(i.make)} ${esc(i.model)}</a> ${plate(i)}</td><td>${i.kind === 'rego' ? 'Registration' : 'Insurance' + (i.insurer ? ` · ${esc(i.insurer)}` : '')}</td>
         <td>${fmtD(i.expiry)}</td><td>${expBadge(i.expiry, true)}</td><td class="right">${i.kind === 'rego' ? `<a class="btn sm" target="_blank" rel="noopener" href="${S.regoLinks[i.state]}">Check ${esc(i.state)} rego ↗</a>` : ''}
-        ${own ? `<button class="sm" data-renew="${i.car_id}" data-kind="${i.kind}">Record renewal</button>` : ''}</td></tr>`).join('')}</table>`
+        ${can('fleet') ? `<button class="sm" data-renew="${i.car_id}" data-kind="${i.kind}">Record renewal</button>` : ''}</td></tr>`).join('')}</table>`
       : `<div class="empty">All registrations and insurance policies are current. 👍</div>`}
   </div>
+  <div class="card" id="dtasks" style="margin-bottom:16px"></div>
   <div class="grid g2">
     <div class="card"><div class="card-head"><h2>Pick-ups · next 7 days</h2></div>${d.pickups.length ? `<table class="t">${d.pickups.map((b) => bkRow(b, 'start_at')).join('')}</table>` : '<div class="empty">No pick-ups scheduled</div>'}</div>
     <div class="card"><div class="card-head"><h2>Returns · next 7 days</h2></div>${d.returns.length ? `<table class="t">${d.returns.map((b) => bkRow(b, 'end_at')).join('')}</table>` : '<div class="empty">No returns scheduled</div>'}</div>
   </div>`;
-  $('#newbk').onclick = () => openBookingForm({});
+  $('#newbk')?.addEventListener('click', () => openBookingForm({}));
+  dashboardTasks($('#dtasks'));
   $('#addcar')?.addEventListener('click', () => openCarForm());
   $('#runrem')?.addEventListener('click', runReminderNow);
   $$('[data-bk]', v).forEach((r) => (r.onclick = () => openBookingDetail(r.dataset.bk)));
@@ -217,9 +491,9 @@ async function runReminderNow() {
 // ---------------- fleet ----------------
 async function viewCars(v) {
   const cars = await api('/api/cars');
-  const own = isOwner();
+  const own = can('reports'), costs = can('costs');
   v.innerHTML = `<div class="page-head"><div><h1>Fleet</h1><div class="sub">${cars.filter((c) => c.status !== 'retired').length} active vehicles</div></div><span class="spacer"></span>
-    <input class="search" id="q" placeholder="Search make, model or rego…">${own ? `<button class="primary" id="add">+ Add car</button>` : ''}</div>
+    <input class="search" id="q" placeholder="Search make, model or rego…">${can('fleet') ? `<button class="primary" id="add">+ Add car</button>` : ''}</div>
     <div class="fleet" id="list"></div>`;
   const draw = () => {
     const q = $('#q').value.toLowerCase();
@@ -231,7 +505,7 @@ async function viewCars(v) {
           <div class="row"><div class="title">${esc(c.year || '')} ${esc(c.make)} ${esc(c.model)}</div><span class="spacer"></span>${plate(c)}</div>
           <div class="small muted">${[c.colour, c.transmission, c.seats && c.seats + ' seats'].filter(Boolean).map(esc).join(' · ')} · <b style="color:var(--ink)">${money0(c.daily_rate)}</b>/day</div>
           <div class="badges"><span class="small muted">Rego</span>${expBadge(c.rego_expiry, true)}<span class="small muted" style="margin-left:4px">Insurance</span>${expBadge(c.insurance_expiry, true)}</div>
-          <div class="stats3"><div><b>${c.bookings_count}</b>bookings</div><div><b>${own ? money0(c.income) : c.customers_count}</b>${own ? 'income' : 'customers'}</div><div><b>${own ? money0(c.expenses) : c.next_booking_at ? fmtD(c.next_booking_at.slice(0, 10)) : '—'}</b>${own ? 'running costs' : 'next booking'}</div></div>
+          <div class="stats3"><div><b>${c.bookings_count}</b>bookings</div><div><b>${own ? money0(c.income) : c.customers_count}</b>${own ? 'income' : 'customers'}</div><div><b>${costs ? money0(c.expenses) : c.next_booking_at ? fmtD(c.next_booking_at.slice(0, 10)) : '—'}</b>${costs ? 'running costs' : 'next booking'}</div></div>
         </div></div>`).join('') : `<div class="card empty" style="grid-column:1/-1">${cars.length ? 'No cars match your search.' : 'No cars yet. Click <b>+ Add car</b> to add your first vehicle.'}</div>`;
     $$('.car-card').forEach((c) => (c.onclick = () => (location.hash = '#/car/' + c.dataset.id)));
   };
@@ -292,14 +566,14 @@ function openCarForm(car = null) {
 
 async function viewCar(v, id) {
   const c = await api('/api/cars/' + id);
-  const own = isOwner();
-  const net = c.income - c.expenses;
+  const own = can('reports'), costs = can('costs'), fleet = can('fleet');
+  const net = c.income - (c.expenses || 0);
   const maxType = Math.max(1, ...c.expense_by_type.map((x) => x.total));
   v.innerHTML = `
   <div class="page-head"><div><a href="#/cars" class="small">← Fleet</a><h1 style="margin-top:4px">${esc(c.year || '')} ${esc(c.make)} ${esc(c.model)} ${plate(c)}</h1>
     <div class="sub">${c.on_hire_booking_id ? '<span class="pill warn">On hire now</span>' : statusPill(c.status)} ${c.next_booking_at ? `· Next booking ${fmtDT(c.next_booking_at)}` : ''}</div></div>
-    <span class="spacer"></span>${own ? `<button id="edit">Edit</button><button class="danger" id="del">Delete</button>` : ''}
-    ${c.status === 'available' ? `<button class="primary" id="book">+ Book this car</button>` : ''}</div>
+    <span class="spacer"></span>${can('tasks') ? `<button id="addtask">+ Task</button>` : ''}${fleet ? `<button id="edit">Edit</button>` : ''}${isAdmin() ? `<button class="danger" id="del">Delete</button>` : ''}
+    ${c.status === 'available' && can('bookings') ? `<button class="primary" id="book">+ Book this car</button>` : ''}</div>
   <div class="hero">${carPhoto(c)}
     <div class="card pad"><div class="facts">
       ${[['Rego', `${c.rego} (${c.state})`], ['VIN', c.vin], ['Colour', c.colour], ['Transmission', c.transmission], ['Fuel', c.fuel], ['Seats', c.seats],
@@ -311,20 +585,20 @@ async function viewCar(v, id) {
     <div class="exp-box ${expClass(c.rego_expiry)}"><h3>Registration · ${esc(c.state)}</h3>
       <div class="big">${c.rego_expiry ? 'Expires ' + fmtD(c.rego_expiry) : 'No expiry date set'}</div><div>${expBadge(c.rego_expiry)} ${c.rego_fee ? `<span class="small muted">· Fee ${money(c.rego_fee)}</span>` : ''}</div>
       <div class="row" style="margin-top:12px"><a class="btn sm" target="_blank" rel="noopener" href="${esc(c.rego_link)}">Check rego on ${esc(c.state)} government site ↗</a>
-        <button class="sm ghost" id="cp">Copy plate</button>${own ? `<span class="spacer"></span><button class="sm" data-renew="rego">Record renewal</button>` : ''}</div></div>
+        <button class="sm ghost" id="cp">Copy plate</button>${fleet ? `<span class="spacer"></span><button class="sm" data-renew="rego">Record renewal</button>` : ''}</div></div>
     <div class="exp-box ${expClass(c.insurance_expiry)}"><h3>Insurance</h3>
       <div class="big">${esc(c.insurer || 'No insurer recorded')}</div>
       <div class="small">${[c.insurance_type, c.policy_no && 'Policy ' + c.policy_no, c.insurance_premium && money(c.insurance_premium) + '/yr'].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</div>
       <div style="margin-top:6px">${c.insurance_expiry ? `Due ${fmtD(c.insurance_expiry)} ` : ''}${expBadge(c.insurance_expiry, true)}</div>
-      ${own ? `<div class="row" style="margin-top:12px"><span class="spacer"></span><button class="sm" data-renew="insurance">Record renewal</button></div>` : ''}</div>
+      ${fleet ? `<div class="row" style="margin-top:12px"><span class="spacer"></span><button class="sm" data-renew="insurance">Record renewal</button></div>` : ''}</div>
   </div>
   <div class="grid g4" style="margin-bottom:16px">
     <div class="card kpi"><div class="l">Times booked</div><div class="v">${c.bookings_count}</div><div class="s">by ${c.customers_count} different customer${c.customers_count === 1 ? '' : 's'}</div></div>
-    ${own ? `<div class="card kpi"><div class="l">Total income</div><div class="v">${money0(c.income)}</div><div class="s">excl. cancelled bookings</div></div>
-    <div class="card kpi"><div class="l">Cost to run</div><div class="v">${money0(c.expenses)}</div><div class="s">service, rego, insurance…</div></div>
-    <div class="card kpi ${net < 0 ? 'neg' : ''}"><div class="l">Net profit</div><div class="v">${money0(net)}</div><div class="s">income − running costs</div></div>` : ''}
+    ${own ? `<div class="card kpi"><div class="l">Total income</div><div class="v">${money0(c.income)}</div><div class="s">excl. cancelled bookings</div></div>` : ''}
+    ${costs ? `<div class="card kpi"><div class="l">Cost to run</div><div class="v">${money0(c.expenses)}</div><div class="s">service, rego, insurance…</div></div>` : ''}
+    ${own && costs ? `<div class="card kpi ${net < 0 ? 'neg' : ''}"><div class="l">Net profit</div><div class="v">${money0(net)}</div><div class="s">income − running costs</div></div>` : ''}
   </div>
-  ${own ? `<div class="card" style="margin-bottom:16px"><div class="card-head"><h2>Running costs</h2><span class="muted">${money(c.expenses)} total</span><span class="spacer"></span><button class="sm primary" id="addexp">+ Add cost</button></div>
+  ${costs ? `<div class="card" style="margin-bottom:16px"><div class="card-head"><h2>Running costs</h2><span class="muted">${money(c.expenses)} total</span><span class="spacer"></span><button class="sm primary" id="addexp">+ Add cost</button></div>
     <div class="card-body" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:24px">
       <div class="bar-list">${c.expense_by_type.length ? c.expense_by_type.map((x) => `<div><span>${esc(x.type)}</span><span class="b"><i style="width:${(x.total / maxType) * 100}%"></i></span><b class="right num">${money0(x.total)}</b></div>`).join('') : '<p class="muted">No costs recorded yet.</p>'}</div>
       <div style="max-height:300px;overflow:auto">${c.expense_items.length ? `<table class="t"><tr><th>Date</th><th>Type</th><th>Details</th><th class="right">Amount</th><th></th></tr>
@@ -335,13 +609,14 @@ async function viewCar(v, id) {
     <div class="card"><div class="card-head"><h2>Booking history</h2></div>
       ${c.bookings.length ? `<div style="overflow-x:auto"><table class="t"><tr><th>Ref</th><th>Customer</th><th>Dates</th><th class="right">Days</th>${own ? '<th class="right">Total</th>' : ''}<th>Status</th><th class="hide-m">Booked by</th></tr>
         ${c.bookings.map((b) => `<tr class="click" data-bk="${b.id}"><td style="white-space:nowrap">${esc(b.ref)}</td><td>${esc(b.customer_name)}</td><td class="small">${fmtDT(b.start_at)}<br>→ ${fmtDT(b.end_at)}</td>
-        <td class="right">${b.days}</td>${own ? `<td class="right num">${money(b.total)}</td>` : ''}<td>${statusPill(b.status)}</td><td class="small hide-m">${esc(b.booked_by_name || '')}<div class="muted">${esc(b.booked_by_role || '')}</div></td></tr>`).join('')}</table></div>`
+        <td class="right">${b.days}</td>${own ? `<td class="right num">${money(b.total)}</td>` : ''}<td>${statusPill(b.status)}</td><td class="small hide-m">${esc(b.booked_by_name || '')}<div class="muted">${roleLabel(b.booked_by_role)}</div></td></tr>`).join('')}</table></div>`
       : '<div class="empty">This car has not been booked yet.</div>'}</div>
     <div class="card"><div class="card-head"><h2>Repeat customers</h2></div>
       ${c.top_customers.length ? `<table class="t">${c.top_customers.map((x) => `<tr><td><a href="#/customer/${x.id}">${esc(x.name)}</a></td><td class="right">${x.n}×</td>${own ? `<td class="right num">${money0(x.spent)}</td>` : ''}</tr>`).join('')}</table>` : '<div class="empty">—</div>'}</div>
   </div>`;
   $('#cp').onclick = () => { navigator.clipboard?.writeText(c.rego); toast('Plate ' + c.rego + ' copied — paste it on the rego check site'); };
   $('#book')?.addEventListener('click', () => openBookingForm({ car_id: c.id }));
+  $('#addtask')?.addEventListener('click', () => openTaskForm({ car_id: c.id }));
   $('#edit')?.addEventListener('click', () => openCarForm(c));
   $('#del')?.addEventListener('click', async () => {
     if (!(await confirmBox(`Delete <b>${esc(c.make)} ${esc(c.model)} (${esc(c.rego)})</b> and all its cost records? This can't be undone.`, 'Delete car'))) return;
@@ -389,13 +664,12 @@ function openExpense(c, e = null) {
 
 // ---------------- bookings ----------------
 async function viewBookings(v) {
-  v.innerHTML = `<div class="page-head"><div><h1>Bookings</h1><div class="sub">Every booking shows who made it — owner or agent</div></div><span class="spacer"></span><button class="primary" id="nb">+ New booking</button></div>
+  v.innerHTML = `<div class="page-head"><div><h1>Bookings</h1><div class="sub">Every booking shows who made it — admin or staff</div></div><span class="spacer"></span>${can('bookings') ? '<button class="primary" id="nb">+ New booking</button>' : ''}</div>
     <div class="row" style="margin-bottom:14px"><div class="seg" id="when"><button data-w="upcoming" class="on">Upcoming &amp; current</button><button data-w="past">Past</button><button data-w="all">All</button></div>
     <select id="st" style="width:auto"><option value="">Any status</option><option value="confirmed">Confirmed</option><option value="active">On hire</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select>
     <input id="q" class="search" placeholder="Search customer, ref or rego…"></div>
     <div class="card" id="list"></div>`;
   let when = 'upcoming';
-  const own = isOwner();
   const load = async () => {
     const p = new URLSearchParams();
     if ($('#st').value) p.set('status', $('#st').value);
@@ -408,14 +682,14 @@ async function viewBookings(v) {
     $('#list').innerHTML = rows.length ? `<div style="overflow-x:auto"><table class="t"><tr><th>Ref</th><th>Car</th><th>Customer</th><th>Pick-up</th><th>Return</th><th class="right">Days</th><th class="right">Total</th><th>Payment</th><th>Status</th><th class="hide-m">Booked by</th></tr>
       ${rows.map((b) => `<tr class="click" data-bk="${b.id}"><td><b>${esc(b.ref)}</b></td><td>${esc(b.make)} ${esc(b.model)}<br>${plate(b)}</td><td>${esc(b.customer_name)}<div class="small muted">${esc(b.customer_phone || '')}</div></td>
         <td class="small">${fmtDT(b.start_at)}</td><td class="small">${fmtDT(b.end_at)}</td><td class="right">${b.days}</td><td class="right num">${money(b.total)}</td><td>${payPill(b.payment_status)}</td><td>${statusPill(b.status)}</td>
-        <td class="small hide-m">${esc(b.booked_by_name || '')}<div class="muted">${esc(b.booked_by_role || '')}</div></td></tr>`).join('')}</table></div>`
+        <td class="small hide-m">${esc(b.booked_by_name || '')}<div class="muted">${roleLabel(b.booked_by_role)}</div></td></tr>`).join('')}</table></div>`
       : '<div class="empty">No bookings found.</div>';
     $$('[data-bk]', v).forEach((r) => (r.onclick = () => openBookingDetail(r.dataset.bk)));
   };
   $$('#when button').forEach((b) => (b.onclick = () => { when = b.dataset.w; $$('#when button').forEach((x) => x.classList.toggle('on', x === b)); load(); }));
   $('#st').onchange = load;
   let t; $('#q').oninput = () => { clearTimeout(t); t = setTimeout(load, 250); };
-  $('#nb').onclick = () => openBookingForm({});
+  $('#nb')?.addEventListener('click', () => openBookingForm({}));
   load();
 }
 
@@ -454,7 +728,7 @@ async function openBookingForm({ booking = null, car_id = null, start = null, cu
           <div class="field"><label>Amount paid ($)</label><input type="number" step="0.01" min="0" name="amount_paid" value="${b?.amount_paid || ''}"></div>
           <div class="field full"><label>Bond ($, refundable)</label><input type="number" step="0.01" min="0" name="bond" id="bond" value="${b?.bond ?? ''}"></div></div>
         <div class="summary" id="sum"></div>
-        <p class="small muted" style="margin:10px 0 0">Booked by <b>${esc(b?.booked_by_name || S.me.name)}</b> (${esc(b?.booked_by_role || S.me.role)})</p>
+        <p class="small muted" style="margin:10px 0 0">Booked by <b>${esc(b?.booked_by_name || S.me.name)}</b> (${roleLabel(b?.booked_by_role || S.me.role)})</p>
         ${!b ? `<label class="check" style="margin-top:10px"><input type="checkbox" name="send_email" checked> Email booking confirmation to customer</label>` : ''}
       </div></div></form>`,
     foot: `<button data-close>Cancel</button><button class="primary" id="save">${b ? 'Save changes' : 'Confirm booking'}</button>` });
@@ -522,7 +796,7 @@ async function openBookingForm({ booking = null, car_id = null, start = null, cu
 
 async function openBookingDetail(id) {
   const b = await api('/api/bookings/' + id);
-  const own = isOwner();
+  const bk = can('bookings');
   const m = modal({ title: `Booking ${esc(b.ref)} ${statusPill(b.status)}`, body: `
     <div class="grid g2" style="gap:14px;margin-bottom:14px">
       <div class="card pad"><h3>Customer</h3><div style="margin-top:6px"><a href="#/customer/${b.customer_id}" data-close><b>${esc(b.customer_name)}</b></a></div>
@@ -539,19 +813,19 @@ async function openBookingDetail(id) {
       ${b.bond ? `<div class="line"><span>Bond (refundable)</span><span>${money(b.bond)}</span></div>` : ''}
     </div>
     ${b.notes ? `<p class="small"><b>Notes:</b> ${esc(b.notes)}</p>` : ''}
-    <p class="small muted">Booked by <b>${esc(b.booked_by_name)}</b> (${esc(b.booked_by_role)}) on ${fmtDT(b.created_at.replace(' ', 'T') + 'Z')}</p>`,
-    foot: `${own ? '<button class="danger ghost" id="del" style="margin-right:auto">Delete</button>' : ''}
-      ${b.status === 'confirmed' ? '<button id="pick">Mark picked up</button>' : ''}${['confirmed', 'active'].includes(b.status) ? '<button id="ret">Mark returned</button>' : ''}
-      ${b.status !== 'cancelled' ? '<button class="danger" id="can">Cancel booking</button>' : ''}
-      <button id="em">Email confirmation</button><a class="btn" target="_blank" href="/receipt/${b.id}">Receipt / print</a><button class="primary" id="ed">Edit</button>` });
+    <p class="small muted">Booked by <b>${esc(b.booked_by_name)}</b> (${roleLabel(b.booked_by_role)}) on ${fmtDT(b.created_at.replace(' ', 'T') + 'Z')}</p>`,
+    foot: `${isAdmin() ? '<button class="danger ghost" id="del" style="margin-right:auto">Delete</button>' : ''}
+      ${bk && b.status === 'confirmed' ? '<button id="pick">Mark picked up</button>' : ''}${bk && ['confirmed', 'active'].includes(b.status) ? '<button id="ret">Mark returned</button>' : ''}
+      ${bk && b.status !== 'cancelled' ? '<button class="danger" id="can">Cancel booking</button>' : ''}
+      ${bk ? '<button id="em">Email confirmation</button>' : ''}<a class="btn" target="_blank" href="/receipt/${b.id}">Receipt / print</a>${bk ? '<button class="primary" id="ed">Edit</button>' : ''}` });
   const setStatus = async (status, extra = {}) => {
     try { await api('/api/bookings/' + b.id, { method: 'PUT', body: { status, ...extra } }); m.close(); toast('Booking updated', 'ok'); refresh(); } catch (e) { toast(e.message, 'bad'); }
   };
   $('#pick', m.el)?.addEventListener('click', () => setStatus('active'));
   $('#ret', m.el)?.addEventListener('click', () => setStatus('completed'));
   $('#can', m.el)?.addEventListener('click', async () => { if (await confirmBox(`Cancel booking ${esc(b.ref)} for ${esc(b.customer_name)}? The car becomes free for these dates.`, 'Cancel booking')) setStatus('cancelled'); });
-  $('#em', m.el).onclick = async () => { const r = await api(`/api/bookings/${b.id}/email`, { method: 'POST' }); toast(r.status === 'sent' ? 'Confirmation emailed to ' + b.customer_email : `Not sent: ${r.error}`, r.status === 'sent' ? 'ok' : 'bad'); };
-  $('#ed', m.el).onclick = () => { m.close(); openBookingForm({ booking: b }); };
+  if (bk) $('#em', m.el).onclick = async () => { const r = await api(`/api/bookings/${b.id}/email`, { method: 'POST' }); toast(r.status === 'sent' ? 'Confirmation emailed to ' + b.customer_email : `Not sent: ${r.error}`, r.status === 'sent' ? 'ok' : 'bad'); };
+  $('#ed', m.el)?.addEventListener('click', () => { m.close(); openBookingForm({ booking: b }); });
   $('#del', m.el)?.addEventListener('click', async () => { if (await confirmBox(`Permanently delete ${esc(b.ref)}? It will disappear from income reports. (Use Cancel instead to keep a record.)`, 'Delete')) { await api('/api/bookings/' + b.id, { method: 'DELETE' }); m.close(); toast('Deleted'); refresh(); } });
 }
 
@@ -565,7 +839,7 @@ async function viewSchedule(v) {
   const days = [...Array(N)].map((_, i) => addDays(schedStart, i));
   const d0 = new Date(schedStart + 'T00:00:00');
   v.innerHTML = `<div class="page-head"><div><h1>Schedule</h1><div class="sub">Click an empty day to book that car. Bookings can never overlap.</div></div><span class="spacer"></span>
-    <button id="prev">←</button><button id="tdy">Today</button><button id="next">→</button><button class="primary" id="nb">+ New booking</button></div>
+    <button id="prev">←</button><button id="tdy">Today</button><button id="next">→</button>${can('bookings') ? '<button class="primary" id="nb">+ New booking</button>' : ''}</div>
     <div class="card sched"><table><tr><th class="carcol">Car</th>${days.map((d) => { const dt = new Date(d + 'T00:00:00'); const we = [0, 6].includes(dt.getDay());
       return `<th class="${d === today() ? 'today' : we ? 'we' : ''}" style="width:${CW}px">${dt.toLocaleDateString('en-AU', { weekday: 'narrow' })}<br>${dt.getDate()}${dt.getDate() === 1 || d === schedStart ? '<br>' + dt.toLocaleDateString('en-AU', { month: 'short' }) : ''}</th>`; }).join('')}</tr>
     ${active.map((c) => {
@@ -581,10 +855,11 @@ async function viewSchedule(v) {
   $('#prev').onclick = () => { schedStart = addDays(schedStart, -7); refresh(); };
   $('#next').onclick = () => { schedStart = addDays(schedStart, 7); refresh(); };
   $('#tdy').onclick = () => { schedStart = addDays(today(), -2); refresh(); };
-  $('#nb').onclick = () => openBookingForm({});
+  $('#nb')?.addEventListener('click', () => openBookingForm({}));
   $$('.bk', v).forEach((x) => (x.onclick = (e) => { e.stopPropagation(); openBookingDetail(x.dataset.bk); }));
   $$('td.cell', v).forEach((td) => (td.onclick = (e) => {
     if (e.target.closest('.bk')) return;
+    if (!can('bookings')) return;
     const car = active.find((c) => c.id == td.dataset.car);
     if (car.status !== 'available') return toast('This car is in maintenance', 'bad');
     openBookingForm({ car_id: car.id, start: td.dataset.day + 'T10:00' });
@@ -610,8 +885,8 @@ function openCustomerForm(c = null) {
   };
 }
 async function viewCustomers(v) {
-  v.innerHTML = `<div class="page-head"><div><h1>Customers</h1></div><span class="spacer"></span><input id="q" class="search" placeholder="Search name, phone, email, licence…"><button class="primary" id="add">+ New customer</button></div><div class="card" id="list"></div>`;
-  const own = isOwner();
+  v.innerHTML = `<div class="page-head"><div><h1>Customers</h1></div><span class="spacer"></span><input id="q" class="search" placeholder="Search name, phone, email, licence…">${can('customers') ? '<button class="primary" id="add">+ New customer</button>' : ''}</div><div class="card" id="list"></div>`;
+  const own = can('reports');
   const load = async () => {
     const rows = await api('/api/customers?q=' + encodeURIComponent($('#q').value));
     $('#list').innerHTML = rows.length ? `<div style="overflow-x:auto"><table class="t"><tr><th>Name</th><th>Phone</th><th class="hide-m">Email</th><th class="hide-m">Licence</th><th class="right">Bookings</th>${own ? '<th class="right">Spent</th>' : ''}<th>Last booking</th></tr>
@@ -620,24 +895,24 @@ async function viewCustomers(v) {
     $$('[data-id]', v).forEach((r) => (r.onclick = () => (location.hash = '#/customer/' + r.dataset.id)));
   };
   let t; $('#q').oninput = () => { clearTimeout(t); t = setTimeout(load, 250); };
-  $('#add').onclick = () => openCustomerForm();
+  $('#add')?.addEventListener('click', () => openCustomerForm());
   load();
 }
 async function viewCustomer(v, id) {
   const c = await api('/api/customers/' + id);
-  const own = isOwner();
+  const own = can('reports');
   const live = c.bookings.filter((b) => b.status !== 'cancelled');
   v.innerHTML = `<div class="page-head"><div><a href="#/customers" class="small">← Customers</a><h1 style="margin-top:4px">${esc(c.name)}</h1>
     <div class="sub">${[c.phone, c.email].filter(Boolean).map(esc).join(' · ')}</div></div><span class="spacer"></span>
-    ${own ? '<button class="danger" id="del">Delete</button>' : ''}<button id="ed">Edit</button><button class="primary" id="bk">+ New booking</button></div>
+    ${isAdmin() ? '<button class="danger" id="del">Delete</button>' : ''}${can('customers') ? '<button id="ed">Edit</button>' : ''}${can('bookings') ? '<button class="primary" id="bk">+ New booking</button>' : ''}</div>
     <div class="grid g4" style="margin-bottom:16px"><div class="card kpi"><div class="l">Bookings</div><div class="v">${live.length}</div></div>
     ${own ? `<div class="card kpi"><div class="l">Total spent</div><div class="v">${money0(live.reduce((a, b) => a + b.total, 0))}</div></div>` : ''}
     <div class="card kpi"><div class="l">Licence</div><div class="v" style="font-size:17px">${esc(c.licence_no || '—')} ${esc(c.licence_no ? c.licence_state || '' : '')}</div><div class="s">${c.licence_expiry ? 'Expires ' + fmtD(c.licence_expiry) : ''}</div></div>
     <div class="card kpi"><div class="l">Address</div><div class="s" style="font-size:14px;color:var(--ink)">${esc(c.address || '—')}</div></div></div>
     <div class="card"><div class="card-head"><h2>Booking history</h2></div>${c.bookings.length ? `<table class="t"><tr><th>Ref</th><th>Car</th><th>Dates</th><th class="right">Total</th><th>Status</th></tr>
       ${c.bookings.map((b) => `<tr class="click" data-bk="${b.id}"><td>${esc(b.ref)}</td><td>${esc(b.make)} ${esc(b.model)} <span class="muted">${esc(b.rego)}</span></td><td class="small">${fmtDT(b.start_at)} → ${fmtDT(b.end_at)}</td><td class="right num">${money(b.total)}</td><td>${statusPill(b.status)}</td></tr>`).join('')}</table>` : '<div class="empty">No bookings yet.</div>'}</div>`;
-  $('#ed').onclick = () => openCustomerForm(c);
-  $('#bk').onclick = () => openBookingForm({ customer_id: c.id });
+  $('#ed')?.addEventListener('click', () => openCustomerForm(c));
+  $('#bk')?.addEventListener('click', () => openBookingForm({ customer_id: c.id }));
   $('#del')?.addEventListener('click', async () => { if (await confirmBox(`Delete customer ${esc(c.name)}?`, 'Delete')) { try { await api('/api/customers/' + c.id, { method: 'DELETE' }); location.hash = '#/customers'; } catch (e) { toast(e.message, 'bad'); } } });
   $$('[data-bk]', v).forEach((r) => (r.onclick = () => openBookingDetail(r.dataset.bk)));
 }
@@ -697,10 +972,11 @@ async function viewReports(v) {
 // ---------------- settings ----------------
 let setTab = 'company';
 async function viewSettings(v) {
+  if (!isAdmin()) { v.innerHTML = '<div class="alert bad">Only admins can change settings.</div>'; return; }
   const s = await api('/api/settings');
   S.settings = s;
   v.innerHTML = `<div class="page-head"><h1>Settings</h1></div>
-    <div class="tabs">${[['company', 'Company & receipts'], ['reminders', 'Reminders & email'], ['users', 'Users'], ['log', 'Email log']].map(([k, l]) => `<a data-t="${k}" class="${setTab === k ? 'on' : ''}">${l}</a>`).join('')}</div><div id="tab"></div>`;
+    <div class="tabs">${[['company', 'Company & receipts'], ['reminders', 'Reminders & email'], ['log', 'Email log']].map(([k, l]) => `<a data-t="${k}" class="${setTab === k ? 'on' : ''}">${l}</a>`).join('')}</div><div id="tab"></div>`;
   $$('.tabs a').forEach((a) => (a.onclick = () => { setTab = a.dataset.t; viewSettings(v); }));
   const T = $('#tab');
   if (setTab === 'company') {
@@ -726,26 +1002,6 @@ async function viewSettings(v) {
       <div class="row"><button class="primary">Save</button><button type="button" id="run">Send reminder email now</button></div></form>`;
     $('#rf').onsubmit = async (e) => { e.preventDefault(); S.settings = await api('/api/settings', { method: 'PUT', body: formObj(e.target) }); toast('Saved', 'ok'); };
     $('#run').onclick = runReminderNow;
-  }
-  if (setTab === 'users') {
-    const users = await api('/api/users');
-    T.innerHTML = `<div class="card"><div class="card-head"><h2>Users</h2><span class="muted small">Owners see everything. Agents can manage bookings &amp; customers but not costs, income or settings.</span><span class="spacer"></span><button class="primary sm" id="add">+ Add user</button></div>
-      <table class="t"><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr>${users.map((u) => `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td><td>${u.role === 'owner' ? 'Owner' : 'Agent'}</td><td>${u.active ? '<span class="pill ok">active</span>' : '<span class="pill grey">disabled</span>'}</td><td class="right"><button class="sm" data-u="${u.id}">Edit</button></td></tr>`).join('')}</table></div>`;
-    const form = (u) => {
-      const m = modal({ title: u ? 'Edit user' : 'Add user', size: 'narrow', body: `<form id="uf"><div id="uerr"></div>
-        <div class="field"><label>Name</label><input name="name" required value="${esc(u?.name || '')}"></div><div class="field"><label>Email (login)</label><input name="email" type="email" required value="${esc(u?.email || '')}"></div>
-        <div class="field"><label>Role</label><select name="role"><option value="agent" ${u?.role === 'agent' ? 'selected' : ''}>Booking agent</option><option value="owner" ${u?.role === 'owner' ? 'selected' : ''}>Owner</option></select></div>
-        <div class="field"><label>${u ? 'New password (leave blank to keep)' : 'Password'}</label><input name="password" type="password" minlength="6" ${u ? '' : 'required'}></div>
-        ${u ? `<label class="check"><input type="checkbox" name="active" ${u.active ? 'checked' : ''}> Active (can log in)</label>` : ''}</form>`,
-        foot: `<button data-close>Cancel</button><button class="primary" id="ok">Save</button>` });
-      $('#ok', m.el).onclick = async () => {
-        const f = $('#uf', m.el); if (!f.reportValidity()) return;
-        try { await api(u ? '/api/users/' + u.id : '/api/users', { method: u ? 'PUT' : 'POST', body: formObj(f) }); m.close(); toast('Saved', 'ok'); viewSettings(v); }
-        catch (e) { $('#uerr', m.el).innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
-      };
-    };
-    $('#add').onclick = () => form();
-    $$('[data-u]').forEach((b) => (b.onclick = () => form(users.find((u) => u.id == b.dataset.u))));
   }
   if (setTab === 'log') {
     const log = await api('/api/email-log');

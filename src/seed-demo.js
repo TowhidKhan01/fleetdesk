@@ -26,11 +26,16 @@ tx(() => {
   set.run('logo', '/uploads/hobart-car-hire-logo.svg');
   if (!db.prepare("SELECT 1 FROM users WHERE role='owner'").get())
     db.prepare("INSERT INTO users(name,email,password_hash,role) VALUES ('Muradul Haque Raj',?,?,'owner')").run(process.env.ADMIN_EMAIL || 'owner@fleetdesk.local', bcrypt.hashSync(process.env.ADMIN_PASSWORD || 'changeme123', 10));
-  if (!db.prepare("SELECT 1 FROM users WHERE role='agent'").get())
-    db.prepare("INSERT INTO users(name,email,password_hash,role) VALUES ('Sam Agent','agent@fleetdesk.local',?,'agent')").run(bcrypt.hashSync('agent123', 10));
-  db.prepare("UPDATE users SET name='Muradul Haque Raj' WHERE role='owner' AND name='Owner'").run();
+  const addStaff = (name, email, pw, perms) => {
+    if (!db.prepare('SELECT 1 FROM users WHERE email=?').get(email))
+      db.prepare("INSERT INTO users(name,email,password_hash,role,permissions) VALUES (?,?,?,'agent',?)").run(name, email, bcrypt.hashSync(pw, 10), JSON.stringify(perms));
+  };
+  addStaff('Sam Taylor', 'agent@fleetdesk.local', 'agent123', ['bookings', 'customers']);
+  addStaff('Priya Singh', 'priya@fleetdesk.local', 'staff1234', ['fleet', 'costs']);
+  db.prepare("UPDATE users SET name='Muradul Haque Raj' WHERE role='owner' AND name IN ('Owner','Admin')").run();
   const owner = db.prepare("SELECT * FROM users WHERE role='owner' ORDER BY id LIMIT 1").get();
-  const agent = db.prepare("SELECT * FROM users WHERE role='agent' ORDER BY id LIMIT 1").get();
+  const agent = db.prepare("SELECT * FROM users WHERE email='agent@fleetdesk.local'").get();
+  const priya = db.prepare("SELECT * FROM users WHERE email='priya@fleetdesk.local'").get();
 
   const cars = [
     ['Toyota', 'Corolla Ascent Sport', 2022, 'White', 'G45KT', 'TAS', 'Automatic', 'Petrol', 5, 69, 300, 10, 'RACT Insurance', 'Comprehensive', 1180, 296],
@@ -86,6 +91,13 @@ tx(() => {
       day += len + 1 + Math.floor(rnd() * 9);
     }
   });
+  const insT = db.prepare('INSERT INTO tasks(title,details,priority,due_date,assigned_to,car_id,created_by,status,completed_at) VALUES (?,?,?,?,?,?,?,?,?)');
+  const d = (n) => ymd(addDays(n));
+  insT.run('Renew rego for the Triton', 'Rego expired — renew online with Service Tasmania and record the renewal in FleetDesk.', 'high', d(1), priya.id, carIds[5], owner.id, 'open', null);
+  insT.run('Clean and refuel the HiAce', 'Full interior clean before the weekend group hire.', 'normal', d(2), agent.id, carIds[3], owner.id, 'open', null);
+  insT.run('Book 60,000 km service for the CX-5', null, 'normal', d(9), priya.id, carIds[1], owner.id, 'open', null);
+  insT.run('Call Emma Wilson about her return time', 'She asked to return 2 hours later — confirm and update the booking.', 'low', d(0), agent.id, null, owner.id, 'open', null);
+  insT.run('Check tyre pressure on all cars', null, 'normal', d(-3), agent.id, null, owner.id, 'done', `${d(-3)} 09:30:00`);
   console.log(`Demo data added: ${carIds.length} cars, ${custIds.length} customers, ${n} bookings.`);
-  console.log('Agent login: agent@fleetdesk.local / agent123');
+  console.log('Staff logins: agent@fleetdesk.local / agent123  ·  priya@fleetdesk.local / staff1234');
 });

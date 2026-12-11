@@ -25,8 +25,10 @@
 | ![New booking](screenshots/new-booking.png) | ![Receipt](screenshots/receipt.png) |
 | **Schedule** | **Income reports (dark mode)** |
 | ![Schedule](screenshots/schedule.png) | ![Reports](screenshots/reports-dark.png) |
+| **Team — choose what each staff member can do** | **Tasks — assign jobs to staff** |
+| ![Team](screenshots/team.png) | ![Tasks](screenshots/tasks.png) |
 
-The live demo runs entirely in the browser with sample data (no server needed). Switch between the owner and agent views, and try light and dark mode.
+The live demo runs entirely in the browser with sample data (no server needed). Switch between the admin and staff views, try **Sign in with Google** and **Forgot password?** after logging out, and try light and dark mode.
 
 **Tech:** Node.js 22+, Express, built-in SQLite (`node:sqlite`), Nodemailer, node-cron, vanilla JS front end with no build step.
 
@@ -52,9 +54,12 @@ The live demo runs entirely in the browser with sample data (no server needed). 
 - Weekly or monthly income for every car together or for one car, compared with costs. Shows net profit and how much is still owing.
 - Quick filters for this week, this month, the last 12 months and this financial year (July–June). Reports export to CSV (opens in Excel) or print to PDF.
 
-**Users**
-- **Owners** can see and change everything.
-- **Agents** can make bookings and manage customers. They can't see income, costs or settings.
+**Team, sign-in and tasks**
+- **Admins** can do everything. For each **staff** member, the admin ticks what they can do: make bookings, edit customers, edit cars, see running costs, see income and reports, and assign tasks.
+- **Invite staff by email.** They get a link to set a password, or they can **Sign in with Google** using the same email address. Only invited people can get in.
+- **Forgot password?** sends a reset link by email (it works for 1 hour and only once).
+- **Tasks**: assign jobs like "Clean the HiAce before Friday" to a staff member, with a due date, priority and car. They get an email, see it on their dashboard, and tick it off when done.
+- Staff get an **email** when a task is assigned to them or when their access changes.
 
 ---
 
@@ -68,13 +73,27 @@ The live demo runs entirely in the browser with sample data (no server needed). 
    npm start
    ```
 3. Open http://localhost:3000 and log in with `owner@fleetdesk.local` / `changeme123`.
-   **Change this password** in Settings → Users.
+   **Change this password** using *Forgot password?* or Team → Edit.
 
-To load sample data first, run `npm run demo` before `npm start`. This adds 6 cars, 8 customers, about 150 bookings and an agent login (`agent@fleetdesk.local` / `agent123`). It only works while the database has no cars. To start fresh again, delete the `data` folder.
+To load sample data first, run `npm run demo` before `npm start`. This adds 6 cars, 8 customers, about 150 bookings, sample tasks and two staff logins (`agent@fleetdesk.local` / `agent123` and `priya@fleetdesk.local` / `staff1234`). It only works while the database has no cars. To start fresh again, delete the `data` folder.
+
+## Set up sign in with Google
+
+1. Go to https://console.cloud.google.com, create a project (e.g. "Hobart Car Hire").
+2. **APIs & Services → OAuth consent screen**: choose *External*, fill in the app name and your email, and save.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID** → *Web application*.
+4. Under **Authorised JavaScript origins** add the address you open the app at, e.g. `http://localhost:3000` and later `https://your-domain.com`.
+5. Copy the **Client ID** into `.env` as `GOOGLE_CLIENT_ID=...` and restart. A **Sign in with Google** button appears on the sign-in page.
+
+Staff can only sign in with Google if an admin has added their email under **Team**.
 
 ## Set up email
 
-Open `.env` and fill in the `SMTP_...` lines. For Gmail, turn on 2-Step Verification and create an **App password** to use as `SMTP_PASS`. Then restart with `npm start`.
+Emails are used for booking confirmations, rego/insurance reminders, staff invitations, password resets and task alerts. To send them from Gmail:
+
+1. Turn on **2-Step Verification** for the Gmail account (myaccount.google.com → Security).
+2. Create an **App password** (myaccount.google.com → Security → App passwords).
+3. In `.env` set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USER=your@gmail.com`, `SMTP_PASS=` the 16-letter app password. Restart with `npm start`.
 Until email is set up, every email is still saved under **Settings → Email log**, where you can preview it.
 
 Set your company details and logo in **Settings → Company & receipts**. They appear on every receipt and email.
@@ -100,6 +119,7 @@ src/server.js     web server + all API routes
 src/db.js         database tables (SQLite, built into Node)
 src/mailer.js     emails + receipt layout
 src/reminders.js  daily rego/insurance expiry check
+src/team.js       sign-in (password + Google), invitations, password reset, permissions, tasks
 src/seed-demo.js  optional sample data
 public/           the web interface (HTML/CSS/JS)
 demo/             browser-only demo (GitHub Pages) using a mock API

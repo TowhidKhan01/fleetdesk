@@ -16,12 +16,12 @@ const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const UPLOADS = path.join(DATA_DIR, 'uploads');
 
-// ---------- first-run owner account ----------
+// ---------- first-run admin account ----------
 if (!db.prepare('SELECT COUNT(*) n FROM users').get().n) {
   const email = process.env.ADMIN_EMAIL || 'owner@fleetdesk.local';
   const pass = process.env.ADMIN_PASSWORD || 'changeme123';
-  db.prepare("INSERT INTO users(name,email,password_hash,role) VALUES (?,?,?,'owner')").run('Owner', email, bcrypt.hashSync(pass, 10));
-  console.log(`\n  Created owner login →  ${email}  /  ${pass}   (change it in Settings → Users)\n`);
+  db.prepare("INSERT INTO users(name,email,password_hash,role) VALUES (?,?,?,'owner')").run(process.env.ADMIN_NAME || 'Admin', email, bcrypt.hashSync(pass, 10));
+  console.log(`\n  Created admin login →  ${email}  /  ${pass}   (change it in Settings → Team)\n`);
 }
 
 // ---------- middleware ----------
@@ -47,9 +47,8 @@ const upload = multer({
   fileFilter: (req, file, cb) => cb(null, /^image\/(png|jpe?g|webp|gif|svg\+xml)$/.test(file.mimetype)),
 });
 
-const auth = (req, res, next) => (req.session.user ? next() : res.status(401).json({ error: 'Please log in' }));
-const ownerOnly = (req, res, next) =>
-  req.session.user?.role === 'owner' ? next() : res.status(403).json({ error: 'Owner access required' });
+const team = require('./team');
+const { auth, adminOnly, need, can } = team;
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 class HttpError extends Error {
   constructor(status, msg) { super(msg); this.status = status; }
@@ -63,59 +62,21 @@ const normDT = (v) => {
   return v.slice(0, 16);
 };
 
-// ---------- auth ----------
-app.post('/api/login', (req, res) => {
-  const { email, password } = req.body || {};
-  const u = db.prepare('SELECT * FROM users WHERE email = ? AND active = 1').get(String(email || ''));
-  if (!u || !bcrypt.compareSync(String(password || ''), u.password_hash)) return res.status(401).json({ error: 'Wrong email or password' });
-  req.session.user = { id: u.id, name: u.name, email: u.email, role: u.role };
-  res.json(req.session.user);
-});
-app.post('/api/logout', (req, res) => req.session.destroy(() => res.json({ ok: true })));
-app.get('/api/me', (req, res) => res.json(req.session.user || null));
-app.get('/api/public-settings', (req, res) => {
-  const s = getSettings();
-  res.json({ company_name: s.company_name, logo: s.logo });
-});
+// ---------- sign-in, team & tasks (src/team.js) ----------
+team.register(app, wrap);
 
 // ---------- settings ----------
 const SETTING_KEYS = ['company_name', 'abn', 'phone', 'email', 'website', 'address', 'gst_registered', 'reminder_days', 'reminder_email', 'booking_terms'];
 app.get('/api/settings', auth, (req, res) => res.json({ ...getSettings(), smtp_configured: !!process.env.SMTP_HOST }));
-app.put('/api/settings', auth, ownerOnly, (req, res) => {
+app.put('/api/settings', auth, adminOnly, (req, res) => {
   const up = db.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
   for (const k of SETTING_KEYS) if (k in req.body) up.run(k, String(req.body[k] ?? ''));
   res.json(getSettings());
 });
-app.post('/api/settings/logo', auth, ownerOnly, upload.single('logo'), (req, res) => {
+app.post('/api/settings/logo', auth, adminOnly, upload.single('logo'), (req, res) => {
   if (!req.file) throw bad('Please choose an image file');
   db.prepare("INSERT INTO settings(key,value) VALUES('logo',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run('/uploads/' + req.file.filename);
   res.json(getSettings());
-});
-
-// ---------- users ----------
-app.get('/api/users', auth, ownerOnly, (req, res) =>
-  res.json(db.prepare('SELECT id,name,email,role,active,created_at FROM users ORDER BY role DESC, name').all())
-);
-app.post('/api/users', auth, ownerOnly, (req, res) => {
-  const { name, email, password, role } = req.body;
-  if (!name || !email || !password || password.length < 6) throw bad('Name, email and a password of 6+ characters are required');
-  if (!['owner', 'agent'].includes(role)) throw bad('Role must be owner or agent');
-  const r = db.prepare('INSERT INTO users(name,email,password_hash,role) VALUES (?,?,?,?)').run(name, email, bcrypt.hashSync(password, 10), role);
-  res.json({ id: Number(r.lastInsertRowid) });
-});
-app.put('/api/users/:id', auth, ownerOnly, (req, res) => {
-  const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id);
-  if (!u) throw new HttpError(404, 'User not found');
-  const { name, email, password, role, active } = req.body;
-  if (u.id === req.session.user.id && (role === 'agent' || active === 0 || active === false)) throw bad("You can't demote or disable yourself");
-  db.prepare('UPDATE users SET name=?, email=?, role=?, active=? WHERE id=?').run(
-    name ?? u.name, email ?? u.email, role ?? u.role, active == null ? u.active : active ? 1 : 0, u.id
-  );
-  if (password) {
-    if (password.length < 6) throw bad('Password must be 6+ characters');
-    db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(bcrypt.hashSync(password, 10), u.id);
-  }
-  res.json({ ok: true });
 });
 
 // ---------- rego check links (official free state/territory services) ----------
@@ -168,8 +129,9 @@ app.get('/api/cars', auth, (req, res) => {
 app.get('/api/cars/:id', auth, (req, res) => {
   const car = db.prepare(`SELECT c.*, ${carStats()} FROM cars c WHERE c.id=?`).get(req.params.id);
   if (!car) throw new HttpError(404, 'Car not found');
-  car.expense_items = db.prepare('SELECT * FROM expenses WHERE car_id=? ORDER BY date DESC, id DESC').all(car.id);
-  car.expense_by_type = db.prepare('SELECT type, SUM(amount) total, COUNT(*) n FROM expenses WHERE car_id=? GROUP BY type ORDER BY total DESC').all(car.id);
+  if (!can(req.user, 'costs')) { car.expenses = null; car.expense_items = []; car.expense_by_type = []; }
+  else car.expense_items = db.prepare('SELECT * FROM expenses WHERE car_id=? ORDER BY date DESC, id DESC').all(car.id);
+  if (can(req.user, 'costs')) car.expense_by_type = db.prepare('SELECT type, SUM(amount) total, COUNT(*) n FROM expenses WHERE car_id=? GROUP BY type ORDER BY total DESC').all(car.id);
   car.bookings = db.prepare(`SELECT b.*, cu.name customer_name, cu.email customer_email, cu.phone customer_phone
      FROM bookings b JOIN customers cu ON cu.id=b.customer_id WHERE b.car_id=? ORDER BY b.start_at DESC`).all(car.id);
   car.top_customers = db.prepare(`SELECT cu.id, cu.name, COUNT(*) n, SUM(b.total) spent FROM bookings b JOIN customers cu ON cu.id=b.customer_id
@@ -177,7 +139,7 @@ app.get('/api/cars/:id', auth, (req, res) => {
   car.rego_link = REGO_LINKS[car.state];
   res.json(car);
 });
-app.post('/api/cars', auth, ownerOnly, (req, res) => {
+app.post('/api/cars', auth, need('fleet'), (req, res) => {
   const v = carValues(req.body);
   try {
     const r = db.prepare(`INSERT INTO cars(${CAR_FIELDS.join(',')}) VALUES (${CAR_FIELDS.map(() => '?').join(',')})`).run(...CAR_FIELDS.map((k) => v[k]));
@@ -187,7 +149,7 @@ app.post('/api/cars', auth, ownerOnly, (req, res) => {
     throw e;
   }
 });
-app.put('/api/cars/:id', auth, ownerOnly, (req, res) => {
+app.put('/api/cars/:id', auth, need('fleet'), (req, res) => {
   const v = carValues(req.body);
   try {
     db.prepare(`UPDATE cars SET ${CAR_FIELDS.map((k) => k + '=?').join(',')} WHERE id=?`).run(...CAR_FIELDS.map((k) => v[k]), req.params.id);
@@ -197,7 +159,7 @@ app.put('/api/cars/:id', auth, ownerOnly, (req, res) => {
   }
   res.json({ ok: true });
 });
-app.delete('/api/cars/:id', auth, ownerOnly, (req, res) => {
+app.delete('/api/cars/:id', auth, adminOnly, (req, res) => {
   const n = db.prepare("SELECT COUNT(*) n FROM bookings WHERE car_id=?").get(req.params.id).n;
   if (n) throw bad(`This car has ${n} booking(s) in its history. Set its status to "Retired" instead so the income history is kept.`);
   const car = db.prepare('SELECT photo FROM cars WHERE id=?').get(req.params.id);
@@ -205,7 +167,7 @@ app.delete('/api/cars/:id', auth, ownerOnly, (req, res) => {
   if (car?.photo) fs.rm(path.join(UPLOADS, path.basename(car.photo)), () => {});
   res.json({ ok: true });
 });
-app.post('/api/cars/:id/photo', auth, ownerOnly, upload.single('photo'), (req, res) => {
+app.post('/api/cars/:id/photo', auth, need('fleet'), upload.single('photo'), (req, res) => {
   if (!req.file) throw bad('Please choose an image (JPG, PNG or WEBP, max 8 MB)');
   const old = db.prepare('SELECT photo FROM cars WHERE id=?').get(req.params.id);
   if (!old) throw new HttpError(404, 'Car not found');
@@ -215,7 +177,7 @@ app.post('/api/cars/:id/photo', auth, ownerOnly, upload.single('photo'), (req, r
 });
 
 // Renew rego/insurance: sets the new expiry AND records the cost as an expense, in one step.
-app.post('/api/cars/:id/renew', auth, ownerOnly, (req, res) => {
+app.post('/api/cars/:id/renew', auth, need('fleet'), (req, res) => {
   const { kind, new_expiry, amount, insurer, policy_no, paid_on } = req.body;
   if (!['rego', 'insurance'].includes(kind)) throw bad('kind must be rego or insurance');
   if (!dateOrNull(new_expiry)) throw bad('New expiry date is required');
@@ -236,19 +198,19 @@ app.post('/api/cars/:id/renew', auth, ownerOnly, (req, res) => {
 });
 
 // ---------- expenses (cost to run each car) ----------
-app.post('/api/cars/:id/expenses', auth, ownerOnly, (req, res) => {
+app.post('/api/cars/:id/expenses', auth, need('costs'), (req, res) => {
   const { type, amount, date, description } = req.body;
   if (!type || !(num(amount) > 0) || !dateOrNull(date)) throw bad('Type, amount and date are required');
   const r = db.prepare('INSERT INTO expenses(car_id,type,amount,date,description) VALUES (?,?,?,?,?)').run(req.params.id, type, num(amount), date, str(description));
   res.json({ id: Number(r.lastInsertRowid) });
 });
-app.put('/api/expenses/:id', auth, ownerOnly, (req, res) => {
+app.put('/api/expenses/:id', auth, need('costs'), (req, res) => {
   const { type, amount, date, description } = req.body;
   if (!type || !(num(amount) > 0) || !dateOrNull(date)) throw bad('Type, amount and date are required');
   db.prepare('UPDATE expenses SET type=?, amount=?, date=?, description=? WHERE id=?').run(type, num(amount), date, str(description), req.params.id);
   res.json({ ok: true });
 });
-app.delete('/api/expenses/:id', auth, ownerOnly, (req, res) => {
+app.delete('/api/expenses/:id', auth, need('costs'), (req, res) => {
   db.prepare('DELETE FROM expenses WHERE id=?').run(req.params.id);
   res.json({ ok: true });
 });
@@ -281,13 +243,13 @@ app.get('/api/customers/:id', auth, (req, res) => {
   c.bookings = db.prepare(`SELECT b.*, c.make, c.model, c.rego FROM bookings b JOIN cars c ON c.id=b.car_id WHERE b.customer_id=? ORDER BY b.start_at DESC`).all(c.id);
   res.json(c);
 });
-app.post('/api/customers', auth, (req, res) => res.json({ id: createCustomer(req.body) }));
-app.put('/api/customers/:id', auth, (req, res) => {
+app.post('/api/customers', auth, need('customers'), (req, res) => res.json({ id: createCustomer(req.body) }));
+app.put('/api/customers/:id', auth, need('customers'), (req, res) => {
   const v = custValues(req.body);
   db.prepare(`UPDATE customers SET ${CUST_FIELDS.map((k) => k + '=?').join(',')} WHERE id=?`).run(...CUST_FIELDS.map((k) => v[k]), req.params.id);
   res.json({ ok: true });
 });
-app.delete('/api/customers/:id', auth, ownerOnly, (req, res) => {
+app.delete('/api/customers/:id', auth, adminOnly, (req, res) => {
   const n = db.prepare('SELECT COUNT(*) n FROM bookings WHERE customer_id=?').get(req.params.id).n;
   if (n) throw bad(`This customer has ${n} booking(s) and can't be deleted (it would remove income history).`);
   db.prepare('DELETE FROM customers WHERE id=?').run(req.params.id);
@@ -351,8 +313,8 @@ app.get('/api/availability', auth, (req, res) => {
   res.json(cars.map((c) => ({ ...c, clash: findClash(c.id, start, end, exclude) || null })));
 });
 
-app.post('/api/bookings', auth, wrap(async (req, res) => {
-  const u = req.session.user;
+app.post('/api/bookings', auth, need('bookings'), wrap(async (req, res) => {
+  const u = req.user;
   const id = tx(() => {
     let customerId = num(req.body.customer_id);
     if (!customerId) {
@@ -375,7 +337,7 @@ app.post('/api/bookings', auth, wrap(async (req, res) => {
   res.json({ id, ref: b.ref, email });
 }));
 
-app.put('/api/bookings/:id', auth, (req, res) => {
+app.put('/api/bookings/:id', auth, need('bookings'), (req, res) => {
   const existing = db.prepare('SELECT * FROM bookings WHERE id=?').get(req.params.id);
   if (!existing) throw new HttpError(404, 'Booking not found');
   tx(() => {
@@ -392,12 +354,12 @@ app.put('/api/bookings/:id', auth, (req, res) => {
   });
   res.json({ ok: true });
 });
-app.post('/api/bookings/:id/email', auth, wrap(async (req, res) => {
+app.post('/api/bookings/:id/email', auth, need('bookings'), wrap(async (req, res) => {
   const b = getBooking(req.params.id);
   if (!b) throw new HttpError(404, 'Booking not found');
   res.json(await sendBookingConfirmation(b));
 }));
-app.delete('/api/bookings/:id', auth, ownerOnly, (req, res) => {
+app.delete('/api/bookings/:id', auth, adminOnly, (req, res) => {
   db.prepare('DELETE FROM bookings WHERE id=?').run(req.params.id);
   res.json({ ok: true });
 });
@@ -419,7 +381,7 @@ app.get('/api/dashboard', auth, (req, res) => {
   const monthStart = todayStr().slice(0, 8) + '01';
   const in7 = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10) + 'T23:59';
   const one = (sql, ...p) => db.prepare(sql).get(...p);
-  const isOwner = req.session.user.role === 'owner';
+  const isOwner = can(req.user, 'reports');
   res.json({
     cars_total: one("SELECT COUNT(*) n FROM cars WHERE status!='retired'").n,
     cars_maintenance: one("SELECT COUNT(*) n FROM cars WHERE status='maintenance'").n,
@@ -496,8 +458,8 @@ function buildReport(q) {
   return { period, from, to, rows, byCar, bookings,
     totals: { bookings: sum('bookings'), days: sum('days'), income: sum('income'), collected: sum('collected'), expenses: sum('expenses'), net: sum('income') - sum('expenses') } };
 }
-app.get('/api/reports', auth, ownerOnly, (req, res) => res.json(buildReport(req.query)));
-app.get('/api/reports.csv', auth, ownerOnly, (req, res) => {
+app.get('/api/reports', auth, need('reports'), (req, res) => res.json(buildReport(req.query)));
+app.get('/api/reports.csv', auth, need('reports'), (req, res) => {
   const r = buildReport(req.query);
   const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
   const lines = [[r.period === 'week' ? 'Week' : 'Month', 'Bookings', 'Hire days', 'Income', 'Collected', 'Expenses', 'Net'].join(',')];
@@ -510,16 +472,16 @@ app.get('/api/reports.csv', auth, ownerOnly, (req, res) => {
 });
 
 // ---------- email log & reminders ----------
-app.get('/api/email-log', auth, ownerOnly, (req, res) =>
+app.get('/api/email-log', auth, adminOnly, (req, res) =>
   res.json(db.prepare('SELECT id,to_addr,subject,kind,status,error,created_at FROM email_log ORDER BY id DESC LIMIT 200').all())
 );
-app.get('/api/email-log/:id', auth, ownerOnly, (req, res) => {
+app.get('/api/email-log/:id', auth, adminOnly, (req, res) => {
   const r = db.prepare('SELECT html FROM email_log WHERE id=?').get(req.params.id);
   if (!r) return res.status(404).send('Not found');
   const s = getSettings();
   res.type('html').send(r.html.replace(/cid:company-logo/g, s.logo || ''));
 });
-app.post('/api/reminders/run', auth, ownerOnly, wrap(async (req, res) => res.json(await runReminders({ force: !!req.body.force }))));
+app.post('/api/reminders/run', auth, adminOnly, wrap(async (req, res) => res.json(await runReminders({ force: !!req.body.force }))));
 
 // ---------- errors ----------
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));

@@ -26,6 +26,7 @@ const fmtDT = (s) => {
   const d = new Date(s);
   return d.toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 };
+const roleLabel = (r) => (r === 'owner' ? 'Admin' : r === 'agent' ? 'Staff' : esc(r || ''));
 const fmtD = (s) => (s ? new Date(s + 'T00:00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
 async function send({ to, subject, html, kind, attachments }) {
@@ -122,7 +123,7 @@ function receiptHtml(b, s, { logoSrc } = {}) {
   </table>
   ${b.notes ? `<div style="margin-top:16px;font-size:13px"><b>Notes:</b> ${esc(b.notes)}</div>` : ''}
   ${s.booking_terms ? `<div style="margin-top:20px;font-size:12px;color:#666;border-top:1px solid #e3e6ea;padding-top:12px"><b>Terms:</b> ${esc(s.booking_terms)}</div>` : ''}
-  <div style="margin-top:12px;font-size:12px;color:#888">Booked by ${esc(b.booked_by_name || '')} (${esc(b.booked_by_role || '')})</div>
+  <div style="margin-top:12px;font-size:12px;color:#888">Booked by ${esc(b.booked_by_name || '')} (${roleLabel(b.booked_by_role)})</div>
  </div>
  <div style="text-align:center;font-size:12px;color:#888;margin-top:12px">Thank you for choosing ${esc(s.company_name)}.</div>
 </div></body></html>`;
@@ -165,4 +166,18 @@ function reminderHtml(items, s, days) {
  </div></body></html>`;
 }
 
-module.exports = { send, receiptHtml, sendBookingConfirmation, reminderHtml, esc, money };
+/** Simple branded email: title, paragraphs, optional button and list. */
+function noticeHtml({ title, lines = [], button, list }) {
+  const s = getSettings();
+  return `<!doctype html><html><body style="margin:0;background:#f4f5f7;font-family:Segoe UI,Helvetica,Arial,sans-serif;color:#1d2430;padding:24px">
+ <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;padding:28px;border:1px solid #e3e6ea">
+  <div style="font-size:13px;color:#888;margin-bottom:6px">${esc(s.company_name)}</div>
+  <h2 style="margin:0 0 14px;font-size:20px">${esc(title)}</h2>
+  ${lines.map((l) => `<p style="margin:0 0 12px;line-height:1.55">${l}</p>`).join('')}
+  ${list && list.length ? `<ul style="margin:0 0 14px;padding-left:20px;line-height:1.7">${list.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}
+  ${button ? `<p style="margin:20px 0 8px"><a href="${esc(button.url)}" style="display:inline-block;background:#1a1f25;color:#fff;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:600">${esc(button.label)}</a></p>
+  <p style="font-size:12px;color:#888;margin:10px 0 0;word-break:break-all">Or open this link: ${esc(button.url)}</p>` : ''}
+ </div></body></html>`;
+}
+
+module.exports = { send, receiptHtml, sendBookingConfirmation, reminderHtml, noticeHtml, esc, money, roleLabel };

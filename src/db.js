@@ -129,6 +129,39 @@ CREATE TABLE IF NOT EXISTS email_log (
 );
 `);
 
+// ---------- migrations for team features (safe to run every start) ----------
+const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+for (const [col, def] of [['permissions', 'TEXT'], ['google_sub', 'TEXT'], ['last_login', 'TEXT'], ['phone', 'TEXT']])
+  if (!userCols.includes(col)) {
+    db.exec(`ALTER TABLE users ADD COLUMN ${col} ${def}`);
+    // existing staff keep what they could do before (bookings + customers)
+    if (col === 'permissions') db.exec(`UPDATE users SET permissions='["bookings","customers"]' WHERE role='agent'`);
+  }
+db.exec(`
+CREATE TABLE IF NOT EXISTS auth_tokens (
+  token_hash TEXT PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL CHECK (kind IN ('invite','reset')),
+  expires_at TEXT NOT NULL,
+  used_at    TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS tasks (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  title        TEXT NOT NULL,
+  details      TEXT,
+  priority     TEXT NOT NULL DEFAULT 'normal' CHECK (priority IN ('low','normal','high')),
+  due_date     TEXT,
+  status       TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','done')),
+  assigned_to  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  car_id       INTEGER REFERENCES cars(id) ON DELETE SET NULL,
+  created_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  completed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_tasks_user ON tasks(assigned_to, status);
+`);
+
 const DEFAULT_SETTINGS = {
   company_name: 'My Car Rentals',
   abn: '',
