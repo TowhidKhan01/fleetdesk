@@ -120,7 +120,7 @@ function renderShell() {
       <nav class="nav">${links.map(([h, i, l]) => `<a href="#/${h}" data-h="${h}">${icon(i)}${l}</a>`).join('')}</nav>
       <div class="me"><b>${esc(S.me.name)}</b><span class="role">${S.me.role === 'owner' ? 'Owner' : 'Booking agent'}</span><br><div class="me-actions"><button class="sm" id="logout">Log out</button><button class="sm theme-btn" id="theme" title="Switch light / dark mode"></button></div></div>
     </aside>
-    <main class="main" id="view"></main>
+    <main class="main"><div id="view"></div><footer class="credit">Created by <a href="https://github.com/TowhidKhan01" target="_blank" rel="noopener">Towhid Khan</a></footer></main>
   </div>`;
   $('#logout').onclick = async () => { await api('/api/logout', { method: 'POST' }); location.hash = ''; boot(); };
   $('#menu').onclick = () => $('#side').classList.toggle('open');
@@ -137,7 +137,7 @@ async function renderLogin() {
     <div id="lerr"></div>
     <div class="field"><label>Email</label><input name="email" type="email" required autocomplete="username"></div>
     <div class="field"><label>Password</label><input name="password" type="password" required autocomplete="current-password"></div>
-    <button class="primary" style="width:100%;justify-content:center;padding:10px">Sign in</button></form></div>`;
+    <button class="primary" style="width:100%;justify-content:center;padding:10px">Sign in</button></form><footer class="credit on-dark">Created by <a href="https://github.com/TowhidKhan01" target="_blank" rel="noopener">Towhid Khan</a></footer></div>`;
   $('#lf').onsubmit = async (e) => {
     e.preventDefault();
     try { await api('/api/login', { method: 'POST', body: formObj(e.target) }); boot(); }
